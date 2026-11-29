@@ -5,6 +5,7 @@ import json, math
 from .kit import FPS
 from .timing import norm
 from .templates import validate_timeline
+from .assets import validate_story_props
 
 TAIL = 1.0
 
@@ -20,8 +21,9 @@ def srange(sh):
 
 
 class Timeline:
-    def __init__(self, story, timing):
+    def __init__(self, story, timing, project_dir=None):
         self.story = story; self.T = timing; self.S = {s["i"]: s for s in timing["sentences"]}
+        self.project_dir = project_dir
         self.warn = []; shots = story["shots"]; n = len(timing["sentences"]); exp = 0
         for k, sh in enumerate(shots):
             r = srange(sh)
@@ -88,6 +90,7 @@ class Timeline:
                 if s["t1"] - tlt < 1.3:
                     self.warn.append(f"shot {s['k']}: lower_third appears only {s['t1'] - tlt:.2f}s before cut")
         validate_timeline(self)
+        validate_story_props(self, project_dir)
         self.total_frames = self.shots[-1]["f1"]; self.duration = self.total_frames / FPS
 
     def out(self, v):  # voice time -> output time

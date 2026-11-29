@@ -2,6 +2,7 @@
 import hashlib, json, math, os, random, subprocess, sys, time
 import numpy as np, skia
 from .kit import *
+from .assets import project_assets_digest
 from .timeline import Timeline
 from .timing import load_audio
 from . import shots as SH
@@ -43,9 +44,12 @@ class Env:
 
 def load_project(P):
     _G["custom_digest"] = SH.load_custom_shots(P)
-    story = json.load(open(os.path.join(P, "story.json"), encoding="utf-8"))
-    timing = json.load(open(os.path.join(P, "timing.json"), encoding="utf-8"))
-    tl = Timeline(story, timing)
+    _G["assets_digest"] = project_assets_digest(P)
+    with open(os.path.join(P, "story.json"), encoding="utf-8") as f:
+        story = json.load(f)
+    with open(os.path.join(P, "timing.json"), encoding="utf-8") as f:
+        timing = json.load(f)
+    tl = Timeline(story, timing, project_dir=P)
     cast = {k: make_look(v) for k, v in story.get("cast", {}).items()}
     for sh in story["shots"]:  # validate cast ids early
         ids = [d.get("id") for d in sh.get("chars", [])] + [sh.get("who")] + [sh.get(s, {}).get("who") for s in ("left", "right")]
@@ -147,12 +151,13 @@ def draw_frame(shot, fr_, f, whip_in, whip_out):
 def seg_hash(tl, i, whips):
     s = tl.shots[i]; prev = whips[i - 1] if i else False
     h = json.dumps([s["spec"], s["f0"], s["f1"], whips[i], prev, VERSION, _G["env"].key,
-                    _G["story"].get("cast", {}), _G["story"].get("template", ""), _G.get("custom_digest", "")],
+                    _G["story"].get("cast", {}), _G["story"].get("template", ""),
+                    _G.get("custom_digest", ""), _G.get("assets_digest", "")],
                    sort_keys=True, default=str)
     return hashlib.md5(h.encode()).hexdigest()[:12]
 
 
-VERSION = "rm6-turn-arms-walk"
+VERSION = "rm7-props-v2"
 SEGS = "segs" if RES == 1080 else f"segs{RES}"
 
 

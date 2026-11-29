@@ -1,14 +1,16 @@
-"""SVG/PNG prop asset resolver, viewBox normalizer, and rasterized image cache."""
+"""SVG/PNG prop asset resolver, viewBox normalizer, rasterized image cache, and QA sheet."""
 from __future__ import annotations
 
 import hashlib
+import json
+import math
 import os
 import re
 import xml.etree.ElementTree as ET
 
 import skia
 
-from .kit import ROOT
+from .kit import INK, KALAM, LW, RED, ROOT, fit_size, fp, ink, label, rect, wrap
 
 SAFE_PROP_RE = re.compile(r"^[a-z0-9][a-z0-9_-]{0,63}$")
 CORE_PROPS_DIR = os.path.join(ROOT, "assets", "props")
@@ -136,3 +138,230 @@ def project_assets_digest(project_dir: str | None) -> str:
             h.update(data)
 
     return h.hexdigest()[:16]
+
+
+_PROP_LAYOUT_KEYS = frozenset(("icon", "x", "y", "s", "at", "rot", "on", "dx", "dy"))
+_ICON_LAYOUT_KEYS = frozenset(("name", "x", "y", "s", "at", "t", "label"))
+_LEGACY_INSERT_ACTIONS = frozenset((
+    "drawer_pull",
+    "envelope",
+    "note_read",
+    "hand_write",
+    "slot_drop",
+    "counter_item",
+    "bench_work",
+    "window_travel",
+))
+_LEGACY_INSERT_INTERNAL_ITEMS = frozenset(("photo", "key", "box"))
+
+
+def _shot_sentence_range(sh: dict) -> tuple[int, int] | None:
+    s = sh.get("s")
+    if s is None:
+        return None
+    if isinstance(s, int):
+        return (s, s)
+    if isinstance(s, (list, tuple)) and s:
+        return (s[0], s[-1])
+    return None
+
+
+def _shot_context(sh: dict, sent_map: dict[int, str]) -> str:
+    r = _shot_sentence_range(sh)
+    if r is None or not sent_map:
+        return ""
+    for si in range(r[0], r[1] + 1):
+        txt = sent_map.get(si, "").strip()
+        if txt:
+            return txt
+    return ""
+
+
+def _iter_shot_prop_refs(sh: dict):
+    """Yield (name, opts) pairs referenced across a shot's prop/icon/bubble/item fields."""
+    for p in sh.get("props") or []:
+        if isinstance(p, dict) and isinstance(p.get("icon"), str) and p["icon"]:
+            opts = {k: v for k, v in p.items() if k not in _PROP_LAYOUT_KEYS}
+            yield p["icon"], opts
+
+    for d in sh.get("icons") or []:
+        if isinstance(d, dict) and isinstance(d.get("name"), str) and d["name"]:
+            opts = {k: v for k, v in d.items() if k not in _ICON_LAYOUT_KEYS}
+            yield d["name"], opts
+
+    icon = sh.get("icon")
+    if isinstance(icon, str) and icon:
+        yield icon, {}
+
+    cmp_ = sh.get("compare")
+    if isinstance(cmp_, dict):
+        cmp_icon = cmp_.get("icon")
+        if isinstance(cmp_icon, str) and cmp_icon:
+            yield cmp_icon, {}
+
+    bubble = sh.get("bubble")
+    if isinstance(bubble, dict):
+        bubble_icon = bubble.get("icon")
+        if isinstance(bubble_icon, str) and bubble_icon:
+            yield bubble_icon, {}
+
+    is_legacy_insert = sh.get("kind") == "insert" and sh.get("action") in _LEGACY_INSERT_ACTIONS
+    for key in ("item", "left_item", "right_item"):
+        val = sh.get(key)
+        if isinstance(val, str) and val:
+            if is_legacy_insert and val in _LEGACY_INSERT_INTERNAL_ITEMS:
+                continue
+            yield val, {}
+
+
+def collect_story_props(story: dict, timing: dict | None = None) -> list[dict]:
+    """Collect unique (name, opts) prop references from story.json with shot indices and script context."""
+    sent_map: dict[int, str] = {}
+    if isinstance(timing, dict):
+        for s in timing.get("sentences") or []:
+            if isinstance(s, dict) and "i" in s:
+                sent_map[s["i"]] = str(s.get("text", ""))
+
+    grouped: dict[tuple[str, str], dict] = {}
+    for k, sh in enumerate(story.get("shots") or []):
+        if not isinstance(sh, dict):
+            continue
+        ctx = _shot_context(sh, sent_map)
+        for name, opts in _iter_shot_prop_refs(sh):
+            opts_key = json.dumps(opts, sort_keys=True, default=str)
+            key = (name, opts_key)
+            entry = grouped.get(key)
+            if entry is None:
+                grouped[key] = {
+                    "name": name,
+                    "opts": dict(opts),
+                    "shots": [k],
+                    "context": ctx,
+                }
+            else:
+                if k not in entry["shots"]:
+                    entry["shots"].append(k)
+                if not entry["context"] and ctx:
+                    entry["context"] = ctx
+
+    return list(grouped.values())
+
+
+def validate_story_props(tl, project_dir: str | None = None) -> None:
+    """Append Timeline warnings for any prop referenced in tl.story that fails resolution."""
+    for entry in collect_story_props(tl.story, tl.T):
+        name = entry["name"]
+        try:
+            kind, _ = resolve_prop_source(name, project_dir)
+        except ValueError:
+            kind = "missing"
+        if kind == "missing":
+            tl.warn.append(
+                f"shot {entry['shots'][0]}: unknown prop '{name}' "
+                f"(add assets/props/{name}.svg or use a registered prop)"
+            )
+
+
+def _prop_tier_badge(name: str, opts: dict, project_dir: str | None) -> tuple[str, bool]:
+    """Return (tier_name, is_resolved) matching draw_prop's dispatch priority."""
+    try:
+        kind, _ = resolve_prop_source(name, project_dir)
+    except ValueError:
+        return ("MISSING", False)
+
+    if kind in ("project_svg", "project_png"):
+        return (kind, True)
+
+    from .smart_props import SMART_PROPS, STATEFUL_KEYS
+
+    if name in SMART_PROPS and (any(k in STATEFUL_KEYS for k in opts) or kind == "smart"):
+        return ("smart", True)
+    if kind in ("core_svg", "legacy"):
+        return (kind, True)
+    return ("MISSING", False)
+
+
+def render_props_sheet(project_dir: str, out_path: str | None = None) -> str:
+    """Render a 3-column JPEG contact sheet auditing all props referenced by story.json."""
+    from .props import draw_prop
+
+    story_path = os.path.join(project_dir, "story.json")
+    with open(story_path, "r", encoding="utf-8") as f:
+        story = json.load(f)
+
+    timing_path = os.path.join(project_dir, "timing.json")
+    timing = None
+    if os.path.isfile(timing_path):
+        with open(timing_path, "r", encoding="utf-8") as f:
+            timing = json.load(f)
+
+    if out_path is None:
+        out_path = os.path.join(project_dir, "work", "props_sheet.jpg")
+    os.makedirs(os.path.dirname(os.path.abspath(out_path)), exist_ok=True)
+
+    entries = collect_story_props(story, timing)
+    card_w, card_h = 440, 360
+
+    if not entries:
+        surf = skia.Surface(card_w, card_h)
+        c = surf.getCanvas()
+        c.clear(skia.Color(24, 24, 30, 255))
+        rect(c, 12, 12, card_w - 12, card_h - 12, "#F3E6C8", 3, r=10, v=INK)
+        label(c, "No props referenced in story.json", card_w / 2, card_h / 2 + 8, 22, INK, font=KALAM, align="center", skew=0)
+        surf.makeImageSnapshot().save(out_path, skia.kJPEG)
+        return out_path
+
+    cols = 3
+    rows = math.ceil(len(entries) / cols)
+    surf = skia.Surface(cols * card_w, rows * card_h)
+    c = surf.getCanvas()
+    c.clear(skia.Color(24, 24, 30, 255))
+
+    for idx, entry in enumerate(entries):
+        col_i = idx % cols
+        row_i = idx // cols
+        x0, y0 = col_i * card_w, row_i * card_h
+        name = entry["name"]
+        opts = entry["opts"]
+        tier, valid = _prop_tier_badge(name, opts, project_dir)
+
+        # Header strip
+        c.drawRect(skia.Rect(x0 + 6, y0 + 6, x0 + card_w - 6, y0 + 62), fp("#23232C"))
+        badge_txt = f"[{tier}]"
+        badge_col = "#FF5A5F" if not valid else ("#D8C89E" if tier == "legacy" else "#8FD694")
+        label(c, name, x0 + 16, y0 + 30, fit_size(name, 22, 235, KALAM), "#FFF6DC", font=KALAM, skew=0)
+        label(c, badge_txt, x0 + card_w - 16, y0 + 29, 16, badge_col, font=KALAM, align="right", skew=0)
+
+        shots_list = entry["shots"]
+        shots_txt = " ".join(f"#{k}" for k in shots_list[:6]) + (" …" if len(shots_list) > 6 else "")
+        shots_line = f"shots: {shots_txt}"
+        label(c, shots_line, x0 + 16, y0 + 52, fit_size(shots_line, 14, card_w - 32, KALAM), "#B6BCCA", font=KALAM, skew=0)
+
+        # Cream preview box
+        c.drawRect(skia.Rect(x0 + 6, y0 + 62, x0 + card_w - 6, y0 + 286), fp("#F3E6C8"))
+        c.save()
+        c.clipRect(skia.Rect(x0 + 8, y0 + 64, x0 + card_w - 8, y0 + 284))
+        cx, cy = x0 + card_w * 0.5, y0 + 174
+        try:
+            draw_prop(c, name, cx, cy, 0.65, t=1.0, project_dir=project_dir, **opts)
+        except ValueError:
+            rect(c, cx - 110, cy - 45, cx + 110, cy + 45, "#FFF2F0", LW, r=10, v=RED)
+            label(c, "INVALID PROP", cx, cy + 8, 22, RED, font=KALAM, align="center", skew=0)
+        c.restore()
+
+        # Footer strip with 1-2 wrapped lines of script context
+        c.drawRect(skia.Rect(x0 + 6, y0 + 286, x0 + card_w - 6, y0 + card_h - 6), fp("#23232C"))
+        ctx = entry.get("context", "").strip()
+        if ctx:
+            lines = wrap(ctx, 15, card_w - 36, KALAM)
+            if len(lines) > 2:
+                lines = [lines[0], lines[1].rstrip(" .,:;") + "…"]
+            for li, ln in enumerate(lines[:2]):
+                label(c, ln, x0 + 16, y0 + 312 + li * 22, fit_size(ln, 15, card_w - 36, KALAM), "#E6DFCE", font=KALAM, skew=0)
+        else:
+            label(c, "(no timing.json context)", x0 + 16, y0 + 322, 14, "#888E9C", font=KALAM, skew=0)
+
+        c.drawRect(skia.Rect(x0 + 6, y0 + 6, x0 + card_w - 6, y0 + card_h - 6), ink(2, "#3A3D4A"))
+
+    surf.makeImageSnapshot().save(out_path, skia.kJPEG)
+    return out_path

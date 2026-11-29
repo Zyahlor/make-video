@@ -227,5 +227,217 @@ class SmartPropTests(unittest.TestCase):
             self.assertFalse(np.array_equal(proj_arr, smart_arr))
 
 
+class PropAuditAndCacheTests(unittest.TestCase):
+    def _sample_timing(self, text="Chiếc ấm đun nước sôi trên bếp."):
+        return {
+            "duration": 3.0,
+            "sentences": [
+                {
+                    "i": 0,
+                    "text": text,
+                    "start": 0.0,
+                    "end": 2.5,
+                    "words": [{"w": "test", "n": "test", "t": 0.0}],
+                }
+            ],
+        }
+
+    def test_unknown_prop_emits_plan_warning_and_diagnostic_badge(self):
+        from engine.timeline import Timeline
+
+        story = {
+            "template": "essay",
+            "cast": {},
+            "shots": [
+                {
+                    "kind": "wide",
+                    "s": [0],
+                    "set": "home",
+                    "props": [{"icon": "nonexistent_ufo_xyz", "x": 960, "y": 540}],
+                }
+            ],
+        }
+        tl = Timeline(story, self._sample_timing())
+        self.assertTrue(
+            any("nonexistent_ufo_xyz" in w and "unknown prop" in w for w in tl.warn),
+            f"Expected unknown prop warning for nonexistent_ufo_xyz, got: {tl.warn}",
+        )
+
+        with tempfile.TemporaryDirectory() as td:
+            import json
+            with open(os.path.join(td, "story.json"), "w", encoding="utf-8") as f:
+                json.dump(story, f)
+            sheet_path = assets.render_props_sheet(td)
+            self.assertTrue(os.path.isfile(sheet_path))
+            self.assertGreater(os.path.getsize(sheet_path), 0)
+
+    def test_editing_project_svg_changes_seg_hash_and_renders_props_sheet(self):
+        import json
+        from engine import render as R
+
+        class _FakeEnv:
+            key = "fake-env"
+
+            def mouth(self, t):
+                return "closed"
+
+        with tempfile.TemporaryDirectory() as td:
+            props_dir = os.path.join(td, "assets", "props")
+            os.makedirs(props_dir, exist_ok=True)
+            kettle_svg = os.path.join(props_dir, "kettle.svg")
+            with open(kettle_svg, "wb") as f:
+                f.write(
+                    b'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200">'
+                    b'<circle cx="100" cy="110" r="60" fill="#B8483A"/>'
+                    b"</svg>"
+                )
+            story = {
+                "template": "essay",
+                "cast": {},
+                "shots": [
+                    {
+                        "kind": "wide",
+                        "s": [0],
+                        "set": "home",
+                        "props": [{"icon": "kettle", "x": 800, "y": 600}],
+                    }
+                ],
+            }
+            timing = self._sample_timing("Ấm nước reo trên bếp.")
+            with open(os.path.join(td, "story.json"), "w", encoding="utf-8") as f:
+                json.dump(story, f, ensure_ascii=False)
+            with open(os.path.join(td, "timing.json"), "w", encoding="utf-8") as f:
+                json.dump(timing, f, ensure_ascii=False)
+
+            sheet_path = assets.render_props_sheet(td)
+            self.assertEqual(sheet_path, os.path.join(td, "work", "props_sheet.jpg"))
+            self.assertTrue(os.path.isfile(sheet_path))
+            img = skia.Image.open(sheet_path)
+            self.assertIsNotNone(img)
+            self.assertGreater(img.width(), 0)
+            self.assertGreater(img.height(), 0)
+
+            s1, tl1, cast1 = R.load_project(td)
+            self.assertFalse(any("kettle" in w for w in tl1.warn))
+            R._G.update(P=td, story=s1, tl=tl1, cast=cast1, env=_FakeEnv())
+            h1 = R.seg_hash(tl1, 0, [False])
+
+            with open(kettle_svg, "wb") as f:
+                f.write(
+                    b'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200">'
+                    b'<circle cx="100" cy="110" r="60" fill="#2A7B9B"/>'
+                    b"</svg>"
+                )
+
+            s2, tl2, cast2 = R.load_project(td)
+            R._G.update(P=td, story=s2, tl=tl2, cast=cast2, env=_FakeEnv())
+            h2 = R.seg_hash(tl2, 0, [False])
+            self.assertNotEqual(h1, h2)
+
+    def test_legacy_insert_internal_items_do_not_trigger_false_missing_warnings(self):
+        from engine.timeline import Timeline
+
+        story = {
+            "template": "story",
+            "cast": {},
+            "shots": [
+                {"kind": "insert", "s": [0], "action": "drawer_pull", "item": "photo"},
+            ],
+        }
+        tl = Timeline(story, self._sample_timing("Anh kéo ngăn kéo ra."))
+        self.assertFalse(
+            any("unknown prop" in w for w in tl.warn),
+            f"Unexpected unknown prop warning: {tl.warn}",
+        )
+
+    def test_empty_story_renders_informational_props_sheet(self):
+        import json
+
+        with tempfile.TemporaryDirectory() as td:
+            with open(os.path.join(td, "story.json"), "w", encoding="utf-8") as f:
+                json.dump({"template": "essay", "cast": {}, "shots": [{"kind": "title", "text": "Intro"}]}, f)
+            out = assets.render_props_sheet(td)
+            self.assertTrue(os.path.isfile(out))
+            img = skia.Image.open(out)
+            self.assertIsNotNone(img)
+            self.assertEqual((img.width(), img.height()), (440, 360))
+
+    def test_collect_story_props_and_project_dir_propagation(self):
+        from engine import fx, shots as SH
+        from engine.kit import make_look, np_surface
+        from engine.timeline import Timeline
+
+        class _FakeEnv:
+            key = "fake"
+
+            def mouth(self, t):
+                return "closed"
+
+        story = {
+            "template": "explainer",
+            "cast": {"an": {"skin": "fair", "outfit": "sweater", "color": "#3F6A8A", "hair": "short"}},
+            "shots": [
+                {
+                    "kind": "wide",
+                    "s": [0],
+                    "set": "home",
+                    "chars": [{"id": "an", "x": 600}],
+                    "props": [{"icon": "custom_gem", "x": 1200, "y": 540}],
+                    "bubble": {"who": "an", "icon": "custom_gem"},
+                },
+                {
+                    "kind": "counter",
+                    "s": [0],
+                    "icon": "custom_gem",
+                    "value": {"to": 10},
+                    "compare": {"text": "vs", "icon": "custom_gem"},
+                },
+                {
+                    "kind": "icon",
+                    "s": [0],
+                    "icons": [{"name": "custom_gem"}],
+                },
+                {
+                    "kind": "pov",
+                    "s": [0],
+                    "left_item": "missing_left_xyz",
+                    "right_item": "missing_right_xyz",
+                },
+            ],
+        }
+        collected = assets.collect_story_props(story, self._sample_timing("Một viên ngọc."))
+        names = [e["name"] for e in collected]
+        self.assertEqual(names, ["custom_gem", "missing_left_xyz", "missing_right_xyz"])
+        self.assertEqual(collected[0]["shots"], [0, 1, 2])
+        self.assertEqual(collected[0]["context"], "Một viên ngọc.")
+
+        with tempfile.TemporaryDirectory() as td:
+            props_dir = os.path.join(td, "assets", "props")
+            os.makedirs(props_dir, exist_ok=True)
+            with open(os.path.join(props_dir, "custom_gem.svg"), "wb") as f:
+                f.write(
+                    b'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200">'
+                    b'<polygon points="100,20 180,100 100,180 20,100" fill="#00D4AA"/>'
+                    b"</svg>"
+                )
+            tl = Timeline(story, self._sample_timing(), project_dir=td)
+            self.assertFalse(any("custom_gem" in w for w in tl.warn))
+            self.assertTrue(any("missing_left_xyz" in w for w in tl.warn))
+            self.assertTrue(any("missing_right_xyz" in w for w in tl.warn))
+
+            cast = {"an": make_look(story["cast"]["an"])}
+            env = _FakeEnv()
+            for idx in (0, 1, 2):
+                sh = SH.build(tl.shots[idx], tl, cast, env)
+                buf, surf = np_surface(480, 270)
+                sh.world(surf.getCanvas(), 0.8)
+                sh.over(surf.getCanvas(), 0.8)
+                self.assertTrue(buf[..., :3].any())
+
+            buf, surf = np_surface(320, 320)
+            fx.bubble(surf.getCanvas(), 160, 160, 220, 180, 0.5, icon="custom_gem", tail=(160, 280), t=0.5, project_dir=td)
+            self.assertTrue(buf[..., :3].any())
+
+
 if __name__ == "__main__":
     unittest.main()

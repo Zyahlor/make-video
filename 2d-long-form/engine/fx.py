@@ -59,7 +59,7 @@ def ring(c, x, y, rx, ry, u, v=RED, w=14):
     p = skia.Path(); p.addArc(skia.Rect(x - rx, y - ry, x + rx, y + ry), -110, 352 * ease(min(u, 1))); c.drawPath(p, ink(w, v))
 
 
-def bubble(c, x, y, w, h, u, text=None, icon=None, tail=(0, 0), t=0.0, thought=True):
+def bubble(c, x, y, w, h, u, text=None, icon=None, tail=(0, 0), t=0.0, thought=True, project_dir=None):
     """Thought/speech bubble centred at x,y; tail points to (tail) in absolute coords."""
     if u <= 0: return
     from .props import draw_prop
@@ -75,7 +75,7 @@ def bubble(c, x, y, w, h, u, text=None, icon=None, tail=(0, 0), t=0.0, thought=T
         p = skia.Path(); p.addRRect(skia.RRect.MakeRectXY(skia.Rect(-w / 2, -h / 2, w / 2, h / 2), 40, 40))
         tl = skia.Path(); tl.moveTo(-30, h / 2 - 10); tl.lineTo(tail[0] - x, tail[1] - y); tl.lineTo(30, h / 2 - 10); tl.close(); p = skia.Op(p, tl, skia.PathOp.kUnion_PathOp)
     shape(c, p, '#FFFFFF', LW)
-    if icon: draw_prop(c, icon, 0, -10, min(w, h) / 520, t)
+    if icon: draw_prop(c, icon, 0, -10, min(w, h) / 520, t, project_dir=project_dir)
     elif text:
         size = 64; lines = wrap(text, size, w * .72)
         while len(lines) > 3 and size > 34: size *= .88; lines = wrap(text, size, w * .72)

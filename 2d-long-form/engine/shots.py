@@ -269,8 +269,8 @@ class Shot:
                     px, py = ax + p.get("dx", 0), ay - 105 * sc + p.get("dy", 0)
                 else:
                     px, py = p.get("x", 1500), p.get("y", 760)
-                draw_prop(c, p["icon"], px, py, sc, t, rot=p.get("rot", 0),
-                          **{k: v for k, v in p.items() if k not in ("icon", "x", "y", "s", "at", "rot", "on", "dx", "dy")})
+                draw_prop(c, p["icon"], px, py, sc, t, rot=p.get("rot", 0), project_dir=self.tl.project_dir,
+                          **{k: v for k, v in p.items() if k not in ("icon", "x", "y", "s", "at", "rot", "on", "dx", "dy", "project_dir")})
 
     def label_max_w(self, x): return max(400, min(1500, 2 * min(x, W - x) - 140))
 
@@ -287,7 +287,7 @@ class Shot:
         if b:
             a = self.actor(b.get("who")); tb = self.cue(b.get("at"), .1)
             hx_, hy_ = (a.head if a else (960, 600)); bx = b.get("x", hx_ + (380 if hx_ < 1000 else -380)); by = b.get("y", max(220, hy_ - 260))
-            bubble(c, bx, by, b.get("w", 560), b.get("h", 360), t - tb, b.get("text"), b.get("icon"), (hx_ + (60 if bx > hx_ else -60), hy_ - 60), t, b.get("thought", True))
+            bubble(c, bx, by, b.get("w", 560), b.get("h", 360), t - tb, b.get("text"), b.get("icon"), (hx_ + (60 if bx > hx_ else -60), hy_ - 60), t, b.get("thought", True), project_dir=self.tl.project_dir)
 
     def screen(self, c, t):
         has_tag = bool(self.spec.get("tag"))
@@ -802,7 +802,7 @@ class Counter(Shot):
         y = 470 if self.cmp or self.spec.get("caption") else 600
         c.save(); c.translate(960, y); c.rotate(-3); c.scale(pu, pu); label(c, txt, 0, 0, size, colr(v.get("color"), LIME), font=MARKER, align='center', stroke=0, skew=0)
         c.restore()
-        if self.spec.get("icon"): draw_prop(c, self.spec["icon"], 300, 560, .9 * back(K(t, self.ct, .4), 1.5), t)
+        if self.spec.get("icon"): draw_prop(c, self.spec["icon"], 300, 560, .9 * back(K(t, self.ct, .4), 1.5), t, project_dir=self.tl.project_dir)
         cap = self.spec.get("caption")
         if cap: label(c, cap, 960, y + 130, fit_size(cap, 80, 1500), INK, align='center', skew=-0.1, alpha=K(t, self.ct + .3, .3))
         if self.cmp and t >= self.cmp["t"]:
@@ -810,7 +810,7 @@ class Counter(Shot):
             s_ = self.cmp["text"]; size = fit_size(s_, 70, 1400); w = text_w(s_, size)
             rect(c, -w / 2 - 50, -size, w / 2 + 50, size * .55, '#FFFFFF', LW, r=20); label(c, s_, 0, 0, size, RED, align='center', skew=-0.08)
             c.restore()
-            if self.cmp.get("icon"): draw_prop(c, self.cmp["icon"], 1640, 560, .8 * back(K(t, self.cmp["t"], .4), 1.5), t)
+            if self.cmp.get("icon"): draw_prop(c, self.cmp["icon"], 1640, 560, .8 * back(K(t, self.cmp["t"], .4), 1.5), t, project_dir=self.tl.project_dir)
 
     def default_zoom(self): return 1.06
 
@@ -832,7 +832,7 @@ class Icon(Shot):
         for d in self.icons:
             if t < d["t"]: continue
             k = back(K(t, d["t"], .4), 1.6); fl = 8 * math.sin((t - d["t"]) * 2.2); sc = d.get("s", 1.6 if len(self.icons) == 1 else 1.2 if len(self.icons) == 2 else .95)
-            draw_prop(c, d["name"], d["x"], d["y"] + fl, sc * k, t, **{x: v for x, v in d.items() if x not in ("name", "x", "y", "s", "at", "t", "label")})
+            draw_prop(c, d["name"], d["x"], d["y"] + fl, sc * k, t, project_dir=self.tl.project_dir, **{x: v for x, v in d.items() if x not in ("name", "x", "y", "s", "at", "t", "label", "project_dir")})
             if d.get("label"):
                 s_ = d["label"]; mw = {1: 900, 2: 560, 3: 410}.get(len(self.icons), 320)
                 label(c, s_, d["x"], d["y"] + 210 * sc + 70, fit_size(s_, 80, mw), INK, align='center', skew=-0.1, alpha=K(t, d["t"] + .2, .2))

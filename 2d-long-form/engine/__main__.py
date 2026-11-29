@@ -6,6 +6,7 @@
   join      <P> a.mp3 b.mp3 ..  join voiceover parts into P/voice.wav (0.45 s pauses)
   align     <P>                 voice.* + script.txt -> P/timing.json (word-level timing)
   plan      <P>                 check story.json against the timing; print the shot table
+  props     <P>                 render visual QA sheet of all props -> P/work/props_sheet.jpg
   stills    <P> [--shots 0,5,9] [--fracs .3,.7]   contact sheets in P/work/sheet_*.jpg
   render    <P> [--jobs N] [--shots ...] [--res 720]   render shot segments (resumable) + concat
             (--res 720 = fast 1280x720 draft/final; the default is 1920x1080. Use the same --res for final.)
@@ -34,8 +35,14 @@ def main():
     if arg("--res"): os.environ["RM_RES"] = arg("--res")  # must be set before the kit is imported (workers inherit it)
     lp = os.path.join(P, "lang.txt")
     if arg("--lang"):
-        os.makedirs(P, exist_ok=True); open(lp, "w", encoding="utf-8").write(arg("--lang").strip().lower())
-    lang = open(lp, encoding="utf-8").read().strip().lower() if os.path.exists(lp) else "en"
+        os.makedirs(P, exist_ok=True)
+        with open(lp, "w", encoding="utf-8") as f:
+            f.write(arg("--lang").strip().lower())
+    if os.path.exists(lp):
+        with open(lp, encoding="utf-8") as f:
+            lang = f.read().strip().lower()
+    else:
+        lang = "en"
     if lang not in ("en", "vi", "fr", "de"): raise SystemExit(f"unknown language in {lp}: {lang} (use en, vi, fr or de)")
     os.environ["RM_LANG"] = lang  # fonts (kit) and speech model (timing) follow it; workers inherit it
     from .timing import sentences, align, source_fingerprint
@@ -89,6 +96,9 @@ def main():
         for s in _G["tl"].shots: build(s, _G["tl"], _G["cast"], _G["env"])
         for w in _G["tl"].warn[n0:]: print("WARNING:", w)
         if cmd == "plan": return
+    if cmd == "props":
+        from .assets import render_props_sheet
+        print(render_props_sheet(P)); return
     if cmd == "stills":
         from .render import stills
         fr = [float(x) for x in arg("--fracs", ".5").split(",")]; stills(P, ints(arg("--shots")), fr); return
