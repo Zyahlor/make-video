@@ -6,6 +6,7 @@ from .assets import project_assets_digest
 from .timeline import Timeline
 from .timing import load_audio
 from . import shots as SH
+from .camera import apply_angle_offset
 
 _G = {}
 
@@ -19,7 +20,8 @@ class Env:
         digest.update(json.dumps([tl.total_frames, tl.voice_segments(), FPS]).encode())
         key = digest.hexdigest()
         if cache and os.path.exists(cache):
-            cached = json.load(open(cache))
+            with open(cache, encoding="utf-8") as source:
+                cached = json.load(source)
             if isinstance(cached, dict) and cached.get('key') == key:
                 self.track = cached['track']; self.key = key; return
         x = load_audio(voice_path, 16000); sr = 16000; N = tl.total_frames; hop = sr / FPS
@@ -36,7 +38,9 @@ class Env:
             held += 1; out.append(cur)
         self.track = out; self.key = key
         if cache:
-            json.dump({'key': key, 'track': out}, open(cache + ".tmp", "w")); os.replace(cache + ".tmp", cache)
+            with open(cache + ".tmp", "w", encoding="utf-8") as target:
+                json.dump({'key': key, 'track': out}, target)
+            os.replace(cache + ".tmp", cache)
 
     def mouth(self, t):
         f = int(round(t * FPS)); return self.track[f] if 0 <= f < len(self.track) else 'closed'
@@ -123,6 +127,14 @@ def draw_frame(shot, fr_, f, whip_in, whip_out):
         img = fr_.frozen
     else:
         dx, dy = wx + shx, shy
+        if abs(rot) > 1e-4 and (dx or dy):
+            # Whip/shake shifts the viewport after the angle solver. Re-clamp the
+            # equivalent world-space center so tilted transitions retain overscan.
+            rad = math.radians(rot)
+            fx -= (math.cos(rad) * dx + math.sin(rad) * dy) / z
+            fy -= (-math.sin(rad) * dx + math.cos(rad) * dy) / z
+            z, fx, fy, rot = apply_angle_offset("eye", z, fx, fy, rot, SH.PADX, SH.PADY)
+            dx = dy = 0
         shot._cam_offset = (fx - W * 0.5, fy - H * 0.5)
         c.clear(C((0, 0, 0))); _cam(c, z, fx, fy, rot, dx, dy); shot.world(c, t); c.restore()
         if shot.mask is not None:
@@ -167,7 +179,7 @@ def seg_hash(tl, i, whips):
     return hashlib.md5(h.encode()).hexdigest()[:12]
 
 
-VERSION = "rm10-modifiers"
+VERSION = "rm11-universal-audit"
 SEGS = "segs" if RES == 1080 else f"segs{RES}"
 
 
@@ -232,9 +244,40 @@ def concat(P):
     print("video ->", os.path.join(P, "work", "video.mp4")); return True
 
 
+def shot_caption(shot, spoken):
+    """Use the final script's sentence indices, with an explicit silent marker."""
+    if not shot["sents"]:
+        return "[silent card]"
+    return " ".join(spoken[i] for i in shot["sents"] if 0 <= i < len(spoken)) or "[script unavailable]"
+
+
+def caption_lines(text, font, width):
+    """At most two measured lines; even unbroken text cannot spill into another tile."""
+    lines, remaining = [], " ".join(text.split())
+    while remaining and len(lines) < 2:
+        if font.measureText(remaining) <= width:
+            lines.append(remaining)
+            break
+        n = 1
+        while n < len(remaining) and font.measureText(remaining[:n + 1] + "…") <= width:
+            n += 1
+        if len(lines) == 1:
+            lines.append(remaining[:n].rstrip() + "…")
+            break
+        boundary = remaining.rfind(" ", 0, n + 1)
+        cut = boundary if boundary > 0 else n
+        lines.append(remaining[:cut].rstrip())
+        remaining = remaining[cut:].lstrip()
+    return lines
+
+
 def stills(P, which=None, fracs=(.5,), per_sheet=24, out_name="sheet"):
     """Contact sheet(s) of mid-frames. which: list of shot indices (default all)."""
     setup(P); tl = _G["tl"]; whips = whip_flags(tl); idx = which if which is not None else list(range(len(tl.shots)))
+    from .timing import sentences
+    script_path = os.path.join(P, "script.txt")
+    with open(script_path, encoding="utf-8") as source:
+        spoken = sentences(source.read())
     tiles = []
     for i in idx:
         shot = SH.build(tl.shots[i], tl, _G["cast"], _G["env"])
@@ -245,10 +288,16 @@ def stills(P, which=None, fracs=(.5,), per_sheet=24, out_name="sheet"):
     tw, th, cols = 480, 270, 4; paths = []
     for s0 in range(0, len(tiles), per_sheet):
         chunk = tiles[s0:s0 + per_sheet]; rows = math.ceil(len(chunk) / cols)
-        sheet = skia.Surface(cols * tw, rows * (th + 34)); c = sheet.getCanvas(); c.clear(C((20, 20, 26)))
+        sheet = skia.Surface(cols * tw, rows * (th + 76)); c = sheet.getCanvas(); c.clear(C((20, 20, 26)))
         for j, (i, kind, f, img) in enumerate(chunk):
-            x, y = (j % cols) * tw, (j // cols) * (th + 34)
+            x, y = (j % cols) * tw, (j // cols) * (th + 76)
             c.drawImageRect(img, skia.Rect(x + 2, y + 2, x + tw - 2, y + th - 2), skia.SamplingOptions(skia.FilterMode.kLinear))
-            c.drawString(f"#{i} {kind}  {f / FPS:.1f}s", x + 8, y + th + 26, skia.Font(KALAM, 22), fp('#FFFFFF'))
+            shot = tl.shots[i]
+            setname = shot["spec"].get("set") or DEFAULT_SET.get(kind, "void")
+            header = f"#{i} {kind} [{setname}]  {f / FPS:.1f}s"
+            c.drawString(header, x + 8, y + th + 22, skia.Font(KALAM, fit_size(header, 20, tw - 16, KALAM)), fp('#FFFFFF'))
+            font = skia.Font(FONT_HAND, 17)
+            for line_i, text in enumerate(caption_lines(shot_caption(shot, spoken), font, tw - 16)):
+                c.drawString(text, x + 8, y + th + 44 + line_i * 21, font, fp('#CFC9BC'))
         pth = os.path.join(P, "work", f"{out_name}_{s0 // per_sheet + 1}.jpg"); sheet.makeImageSnapshot().save(pth, skia.kJPEG); paths.append(pth)
     print("\n".join(paths)); return paths

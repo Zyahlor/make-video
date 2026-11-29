@@ -7,7 +7,12 @@ from .kit import (
     fp, ink, rect, circ, oval, line, poly, shape, label, fit_size,
     make_look, draw_char, lerp, ease, ease_out, pop, K, linear, hx,
 )
-from .props import soft_shadow, sleeve
+from .props import soft_shadow, sleeve, draw_prop
+from .modifiers import effective_time, draw_weather
+
+UNIVERSAL_ACTIONS = (
+    "hold_inspect", "surface_slide", "pour_spill", "press_toggle", "open_reveal", "measure_compare",
+)
 
 INSERT_ACTIONS = (
     "drawer_pull",
@@ -18,7 +23,7 @@ INSERT_ACTIONS = (
     "counter_item",
     "bench_work",
     "window_travel",
-)
+) + UNIVERSAL_ACTIONS
 
 
 def _wood_bg(c, base="#7E5C42", grain="#684A34", vertical=False):
@@ -126,7 +131,10 @@ def install_insert(Shot, kinds):
 
         def build_bg(self, c):
             act = self.action
-            if act == "drawer_pull":
+            if act in UNIVERSAL_ACTIONS:
+                _wood_bg(c, "#7D604B", "#69503E")
+                line(c, -600, 780, W + 600, 780, LW, "#493A30")
+            elif act == "drawer_pull":
                 c.drawRect(skia.Rect(-600, -400, W + 600, 815), fp("#6A5848"))
                 c.drawRect(skia.Rect(-600, 815, W + 600, H + 400), fp("#84694F"))
                 for xx in range(-500, W + 600, 180):
@@ -226,6 +234,10 @@ def install_insert(Shot, kinds):
 
         def world(self, c, t):
             self.draw_bg(c)
+            if self.action in UNIVERSAL_ACTIONS:
+                self.universal_world(c, effective_time(self.mod, t, self.t0, "prop"))
+                draw_weather(c, self.mod, effective_time(self.mod, t, self.t0, "weather"), self.sh["k"] + 1)
+                return
             dur = max(0.1, self.t1 - self.t0)
             u = K(t, self.t0, dur)
             act = self.action
@@ -383,6 +395,77 @@ def install_insert(Shot, kinds):
                         draw_char(c, xs[i], 1165, 1.15, self.cast[cid], face=0.35 if i == 0 else -0.35,
                                   eyes="dot", mouth="flat", posture="sit",
                                   rim="#FFD996" if weather != "day" else None)
+
+        def universal_world(self, c, t):
+            sp = self.spec
+            act = self.action
+            at = self.cue(sp.get("at"), .35)
+            u = ease(K(t, at, .8))
+            item = sp.get("item") or sp.get("prop") or "coffee_mug"
+            opts = dict(sp.get("item_opts") or {})
+            scale = float(sp.get("item_scale", 1.25))
+
+            def prop(name, x, y, rot=0, extra=None):
+                o = dict(opts)
+                o.update(extra or {})
+                o["rot"] = float(o.get("rot", 0)) + rot
+                o.pop("project_dir", None)
+                draw_prop(c, name, x, y, scale, t, project_dir=self.tl.project_dir, **o)
+
+            def hand(x0, y0, x1, y1):
+                sleeve(c, x0, y0, x1, y1, 100, self.hand["suit"], skin=self.hand["skin"])
+
+            if act == "hold_inspect":
+                x, y = 960 + 28 * u, 550 - 45 * u
+                hand(300, 1140, x - 190, y + 150)
+                hand(1620, 1140, x + 190, y + 150)
+                prop(item, x, y, -14 * u)
+            elif act == "surface_slide":
+                u = ease(K(t, self.cue(sp.get("slide_at", sp.get("at")), .35), 1.1))
+                distance = float(sp.get("distance", 520))
+                x = 690 + distance * u
+                soft_shadow(c, x - 160, 735, x + 160, 775)
+                prop(item, x, 565, float(sp.get("tilt_deg", 18)) * u)
+            elif act == "pour_spill":
+                liquid = sp.get("liquid") or "#6B3820"
+                angle = 65 * u
+                rad = math.radians(angle + float(opts.get("rot", 0)))
+                rim_x = 850 + scale * (-8 * math.cos(rad) + 86 * math.sin(rad))
+                rim_y = 510 + scale * (-8 * math.sin(rad) - 86 * math.cos(rad))
+                # Puddle grows while a short stream connects it to the tilted vessel.
+                if u > 0:
+                    oval(c, 1030 - 90 * u, 785 - 24 * u, 1030 + 280 * u, 785 + 24 * u, liquid, 0)
+                    line(c, rim_x, rim_y, 1120, 780, 10 * u, liquid)
+                hand(250, 1120, 695, 650)
+                prop(item, 850, 510, angle, {"tilt_deg": 0, "fill": float(opts.get("fill", .8)) * (1 - u)})
+            elif act == "press_toggle":
+                prop(item, 960, 600, extra={"pressed": u > .5})
+                # A finger approaches the device and withdraws after contact.
+                contact = 1 - abs(2 * u - 1)
+                hand(1600, 1170, 1030, 330 + 190 * contact)
+                if u > .5:
+                    circ(c, 1160, 470, 18, "#90BE64", LW * .5)
+            elif act == "open_reveal":
+                rect(c, 610, 390, 1310, 805, "#352A26", LW, r=16)
+                prop(item, 960, 555)
+                # Sliding lid masks the object at rest, exposing it at the cue.
+                c.save()
+                c.clipRect(skia.Rect(590, 370, 1330, 825))
+                rect(c, 610 + 710 * u, 390, 1310 + 710 * u, 805, "#B08250", LW, r=16)
+                c.restore()
+                hand(1750, 1080, 1260 + 260 * u, 730)
+            elif act == "measure_compare":
+                prop(sp.get("left_item") or item, 590, 575)
+                prop(sp.get("right_item") or item, 1470 - 190 * u, 575)
+                hand(1870, 1100, 1610 - 190 * u, 740)
+                line(c, 570, 850, 1310, 850, 6, "#E5C474")
+                for x in range(570, 1311, 74):
+                    line(c, x, 850, x, 875, 4, "#E5C474")
+                if sp.get("plumb_angle_deg") is not None:
+                    rad = math.radians(float(sp["plumb_angle_deg"]) * u)
+                    x, y = 960 + 280 * math.sin(rad), 160 + 280 * math.cos(rad)
+                    line(c, 960, 160, x, y, 5, "#E5C474")
+                    circ(c, x, y, 24, "#E5C474", LW)
 
     kinds["insert"] = Insert
 

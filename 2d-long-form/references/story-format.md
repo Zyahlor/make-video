@@ -143,6 +143,41 @@ Types: `newspaper`, `letter` (`title`, `text`, optional `lines: [...]` handwritt
 ### `title`: black card with typed handwriting
 Spoken (`s` given): the words type in with the voice, which suits punchlines like "Here's the strange part." Silent (no `s`): a chapter card, with `text` plus `sub` (for example "CHAPTER TWO"). The music cuts out under it with a low boom.
 
+## 2.5D staging, cinematic shots and world modifiers
+
+World sets cache far/mid/foreground planes and depth-sort actors with counters and seats. Actor `layer` supports `behind_counter`, `mid`, `fore`; use set anchors and `z_y` for explicit depth. Keep faces and objects clear of signs and fixtures. Project `assets/props/<name>.svg` or `.png`/`.webp` overrides core SVG, smart and legacy props. Missing names are reported. `item_opts` passes smart state, such as `{"start_time":"07:00","rate":0.9}` for a clock or `{"fill":0.7,"steam":true}` for a mug.
+
+Camera `angle`: `eye`, `low`, `high`, `dutch`, `top_down`. `ots` needs distinct cast IDs `who` and `fore_who`. `pov` supports `who`, `hands` (`one`/`two`), optional `item`, `item_scale`, `item_opts`. `split` supports `layout` (`vertical`/`horizontal`/`diagonal`) with independent `left`/`right` (or `top`/`bottom`) scene descriptors containing `set`, `time`, `who` or `chars`, `props`, `tag`. Both scenes share the shot's time range; panels are scene descriptors, not nested shot kinds.
+
+Story-level `modifiers` are inherited; a shot's `modifiers` shallow-overrides keys, and `"modifiers": null` clears inheritance. Shot-level `world_tilt`, `weather`, `time_fx` shorthands are accepted.
+
+```json
+{"modifiers": {
+  "world_tilt": {"deg": 20, "ramp": true, "slide_props": true},
+  "weather": {"mode": "rain", "intensity": 0.8},
+  "time_fx": {"mode": "freeze", "at": "đứng lại", "except": ["minh"]}
+}}
+```
+
+`world_tilt` accepts degrees or an object; camera zoom compensates automatically. Loose world props slide when enabled; `pinned: true` anchors a prop. Weather modes: `rain`, `storm`, `snow`, `fog`, `dust`, `power_outage`. `time_fx` accepts `freeze`, `slow_mo`, `timelapse` or objects with `mode`, `rate`, `except`; freeze supports word/fraction cue `at`, absolute output `freeze_t`, or `freeze_offset` seconds after shot start. Voice timing is unchanged.
+
+Universal `insert` actions accept any registered `item` (alias `prop`), `item_scale`, `item_opts`, `who` and cue `at`:
+
+| Action | Parameters / behavior |
+| --- | --- |
+| `hold_inspect` | Hands lift and tilt the item at `at`. |
+| `surface_slide` | `slide_at` (defaults to `at`), `distance` in pixels, `tilt_deg`. |
+| `pour_spill` | Vessel tips, loses fill and pours a `liquid` color onto the surface. |
+| `press_toggle` | Finger approaches and presses; indicator lights up. |
+| `open_reveal` | A sliding cover opens to reveal `item`. |
+| `measure_compare` | `left_item` / `right_item`, optional `plumb_angle_deg` pendulum. |
+
+Default item: `coffee_mug`. The original eight actions remain supported.
+
+## Visual QA workflow
+
+Run `sentences → align → story.json → props → audit → stills → render` from the engine directory. Inspect `props_sheet.jpg`, review JSON from `python -m engine audit <P>`, then inspect `sheet_*.jpg`. Each still shows `#index kind [set] time` plus two lines from `script.txt`; `[silent card]` identifies pauses, and long text ends with an ellipsis. Audit checks vi/en/fr/de object phrases against the current shot and its immediate neighbors, missing props, physical verbs without motion and repeated framing. It is advisory and may miss uncommon nouns or semantic mismatches; compare frames to narration before rendering.
+
 ## Pacing rules that make long videos watchable
 
 - **Shot length:** 3-8 s. 3 min is about 30-40 shots, 5 min 50-65, 10 min 100-130, 15 min 150-190. If a sentence runs longer than about 9 s, give it two beats or labels.

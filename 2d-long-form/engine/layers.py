@@ -141,8 +141,10 @@ def draw_set_flat(c: skia.Canvas, set_fn, spec: dict) -> dict:
 
 def actor_sort_y(actor) -> float:
     """Compute depth sort coordinate for an actor based on its depth layer."""
+    if getattr(actor, "d", {}).get("z_y") is not None:
+        return float(actor.d["z_y"])
     layer = getattr(actor, "layer", "mid")
-    if layer == "behind":
+    if layer in ("behind", "behind_counter", "back"):
         return float(actor.y) - 220.0
     if layer == "fore":
         return float(actor.y) + 220.0
@@ -175,6 +177,17 @@ def composite_world(
         (actor_sort_y(a), 1, (lambda a_=a, at_=(actor_time_fn(a) if actor_time_fn else t): a_.draw(c, at_)))
         for a in shot.actors
     ]
+    pt = t if prop_time is None else prop_time
+    depth_props, legacy_props = [], []
+    for p in shot.spec.get("props") or []:
+        if p.get("z_y") is not None or p.get("layer"):
+            depth_props.append(p)
+            py = float(p["z_y"] if p.get("z_y") is not None else p.get("y", 760))
+            if p.get("z_y") is None:
+                py += -220 if p.get("layer") in ("behind", "behind_counter", "back") else 220 if p.get("layer") == "fore" else 0
+            items.append((py, 1, lambda p_=p: shot.world_props(c, pt, [p_])))
+        else:
+            legacy_props.append(p)
     if extra_items:
         items.extend(extra_items)
     if layers is not None and layers.occluders:
@@ -186,8 +199,10 @@ def composite_world(
     for _, _, draw_fn in sorted(items, key=lambda it: (it[0], it[1])):
         draw_fn()
 
-    pt = t if prop_time is None else prop_time
-    shot.world_props(c, pt)
+    if depth_props:
+        shot.world_props(c, pt, legacy_props)
+    else:
+        shot.world_props(c, pt)
     draw_interactions(c, shot, pt)
 
     if layers is not None and layers.fg is not None:

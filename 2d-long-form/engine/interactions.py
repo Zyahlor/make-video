@@ -115,6 +115,22 @@ def prepare_interactions(shot) -> None:
                 a.look = dict(a.look, **{"hide_right_arm" if b.x >= a.x else "hide_left_arm": True})
 
 
+def _interaction_item(c, shot, inter, name, x, y, t, s=1.0, rot=0.0, flat=False):
+    from .assets import resolve_prop_source
+    from .props import draw_prop
+    source, _ = resolve_prop_source(name, shot.tl.project_dir)
+    local = name in ("envelope", "photo", "key", "screwdriver", "cloth", "pen", "book")
+    if local and source not in ("project_svg", "project_png") and not inter.get("item_opts"):
+        draw_small_item(c, name, x, y, s, rot, flat)
+        return
+    opts = dict(inter.get("item_opts") or {})
+    opts.setdefault("rot", rot)
+    opts.setdefault("shadow", False)
+    opts.pop("project_dir", None)
+    draw_prop(c, name, x, y, float(inter.get("item_scale", .28)) * s, t,
+              project_dir=shot.tl.project_dir, **opts)
+
+
 def draw_interactions(c, shot, t: float) -> None:
     """Draw active physical interactions (work, handover, place, shoulder_touch) on top of actors."""
     for inter in shot.spec.get("interactions", []):
@@ -129,7 +145,7 @@ def draw_interactions(c, shot, t: float) -> None:
             wob = 0.0 if t >= stop_t else 10.0 * math.sin(t * 7.0)
             hx, hy = reach_arm(c, sx, sy, tx, ty - 28 + wob, a.look["skin"], s=a.s, bend=side)
             if inter.get("tool"):
-                draw_small_item(c, inter["tool"], hx + side * 12, hy + 8, s=a.s, rot=side * 25)
+                _interaction_item(c, shot, inter, inter["tool"], hx + side * 12, hy + 8, t, s=a.s, rot=side * 25)
         elif kind == "handover":
             a = shot.actor(inter.get("from")); b = shot.actor(inter.get("to"))
             if not (a and b): continue
@@ -145,7 +161,7 @@ def draw_interactions(c, shot, t: float) -> None:
             hx_a, hy_a = reach_arm(c, sx_a, sy_a, ix, iy, a.look["skin"], s=a.s, bend=side_a)
             hx_b, hy_b = reach_arm(c, sx_b, sy_b, lerp(sx_b - side_a * 40 * b.s, ix, u), lerp(sy_b + 55 * b.s, iy, u), b.look["skin"], s=b.s, bend=-side_a)
             px = lerp(hx_a, hx_b, u); py = lerp(hy_a, hy_b, u)
-            draw_small_item(c, inter.get("item", "envelope"), px, py, s=(a.s + b.s) * 0.5, rot=-6 * (1 - u))
+            _interaction_item(c, shot, inter, inter.get("item", "envelope"), px, py, t, s=(a.s + b.s) * 0.5, rot=-6 * (1 - u))
         elif kind == "place":
             a = shot.actor(inter.get("who"))
             tx, ty = anchor_xy(shot, inter["anchor"]) if inter.get("anchor") else (inter.get("x", 960), inter.get("y", 760))
@@ -170,7 +186,7 @@ def draw_interactions(c, shot, t: float) -> None:
                 on_surface = u >= 0.92
                 ix = placed_x if on_surface else lerp(hx, placed_x, u)
                 iy = placed_y if on_surface else lerp(hy, placed_y, u)
-                draw_small_item(c, inter.get("item", "envelope"), ix, iy, s=1.0, rot=0 if on_surface else -6, flat=on_surface)
+                _interaction_item(c, shot, inter, inter.get("item", "envelope"), ix, iy, t, s=1.0, rot=0 if on_surface else -6, flat=on_surface)
         elif kind == "shoulder_touch":
             a = shot.actor(inter.get("from")); b = shot.actor(inter.get("to"))
             if not (a and b): continue

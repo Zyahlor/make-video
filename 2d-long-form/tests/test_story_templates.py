@@ -220,7 +220,8 @@ class InsertShotTests(unittest.TestCase):
             {"kind": "insert", "s": [0], "action": "bench_work", "who": "an", "prop": "radio", "tool": "screwdriver", "stop_at": 0.5},
             {"kind": "insert", "s": [0], "action": "window_travel", "vehicle": "train", "weather": "dusk", "chars": ["an"]},
         ]
-        self.assertEqual(len(INSERT_ACTIONS), 8)
+        self.assertTrue({"drawer_pull", "envelope", "note_read", "hand_write", "slot_drop",
+                         "counter_item", "bench_work", "window_travel"}.issubset(INSERT_ACTIONS))
         tl = Timeline({"template": "story", "shots": [{"kind": "insert", "s": [0, 1], "action": "note_read", "lines": ["A"]}]}, MOCK_TIMING)
         cast = {"an": make_look({"skin": "tan", "outfit": "hoodie", "color": "#D99D36", "hair": "bun"})}
         buf, surf = np_surface(480, 270)

@@ -5,7 +5,7 @@ import math
 
 from .kit import W, H
 
-ANGLES = ("eye", "low", "high", "dutch", "wide_establish")
+ANGLES = ("eye", "low", "high", "dutch", "wide_establish", "top_down")
 
 
 def solve_actor_layout(
@@ -70,6 +70,9 @@ def apply_angle_offset(
     elif norm == "high":
         fy += 72.0
         z = max(z, 1.12)
+    elif norm == "top_down":
+        fy += 140.0
+        z = max(z, 1.3)
     elif norm == "dutch":
         rot = rot if abs(rot) > 1e-4 else -4.2
         z = max(z, 1.14)

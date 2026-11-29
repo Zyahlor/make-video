@@ -7,6 +7,7 @@
   align     <P>                 voice.* + script.txt -> P/timing.json (word-level timing)
   plan      <P>                 check story.json against the timing; print the shot table
   props     <P>                 render visual QA sheet of all props -> P/work/props_sheet.jpg
+  audit     <P>                 check objects, physical actions and framing (advisory JSON report)
   stills    <P> [--shots 0,5,9] [--fracs .3,.7]   contact sheets in P/work/sheet_*.jpg
   render    <P> [--jobs N] [--shots ...] [--res 720]   render shot segments (resumable) + concat
             (--res 720 = fast 1280x720 draft/final; the default is 1920x1080. Use the same --res for final.)
@@ -67,7 +68,10 @@ def main():
         from .render import voice_path
         timing_path = os.path.join(P, "timing.json")
         fingerprint = source_fingerprint(os.path.join(P, "script.txt"), voice_path(P), lang)
-        existing = json.load(open(timing_path, encoding="utf-8")) if os.path.exists(timing_path) else {}
+        existing = {}
+        if os.path.exists(timing_path):
+            with open(timing_path, encoding="utf-8") as source:
+                existing = json.load(source)
         stale = existing.get("source_fingerprint") != fingerprint
         if cmd not in ("align", "all") and stale:
             raise SystemExit("timing.json missing or stale: run engine align after changing voice, script or language")
@@ -99,6 +103,9 @@ def main():
     if cmd == "props":
         from .assets import render_props_sheet
         print(render_props_sheet(P)); return
+    if cmd == "audit":
+        from .audit import audit_project
+        print(json.dumps(audit_project(P), indent=2, ensure_ascii=False)); return
     if cmd == "stills":
         from .render import stills
         fr = [float(x) for x in arg("--fracs", ".5").split(",")]; stills(P, ints(arg("--shots")), fr); return

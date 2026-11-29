@@ -109,7 +109,7 @@ class CameraSolverTests(unittest.TestCase):
     def test_camera_angles_never_expose_black_padding_edges(self):
         from engine.camera import ANGLES, apply_angle_offset
 
-        self.assertEqual(ANGLES, ("eye", "low", "high", "dutch", "wide_establish"))
+        self.assertEqual(ANGLES, ("eye", "low", "high", "dutch", "wide_establish", "top_down"))
         for angle in ANGLES:
             for start_fx, start_fy in ((400.0, 300.0), (1500.0, 800.0), (960.0, 545.0)):
                 z, fx, fy, rot = apply_angle_offset(

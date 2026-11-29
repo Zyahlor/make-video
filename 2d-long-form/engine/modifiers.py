@@ -163,7 +163,7 @@ def draw_weather(c: skia.Canvas, mod: dict | None, t: float, seed: int = 1) -> N
         intensity = 1.0
     elif isinstance(w, dict):
         mode = str(w.get("mode") or "").strip().lower()
-        intensity = float(w.get("intensity", 1.0))
+        intensity = float(w["intensity"]) if w.get("intensity") is not None else 1.0
     else:
         return
 

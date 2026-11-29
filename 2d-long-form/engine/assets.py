@@ -64,10 +64,16 @@ def _normalize_svg_bytes(svg_bytes: bytes, bucket: int) -> bytes:
     root = ET.fromstring(svg_bytes)
     if root.tag != "svg" and not root.tag.endswith("}svg"):
         raise ValueError(f"expected <svg> root element, got {root.tag!r}")
+    if "viewBox" not in root.attrib:
+        try:
+            width, height = float(root.get("width", "")), float(root.get("height", ""))
+            if not (math.isfinite(width) and math.isfinite(height) and width > 0 and height > 0):
+                raise ValueError("invalid dimensions")
+            root.set("viewBox", f"0 0 {width:g} {height:g}")
+        except ValueError:
+            root.set("viewBox", f"0 0 {bucket} {bucket}")
     root.set("width", str(bucket))
     root.set("height", str(bucket))
-    if "viewBox" not in root.attrib:
-        root.set("viewBox", f"0 0 {bucket} {bucket}")
     return ET.tostring(root, encoding="utf-8")
 
 
@@ -140,8 +146,8 @@ def project_assets_digest(project_dir: str | None) -> str:
     return h.hexdigest()[:16]
 
 
-_PROP_LAYOUT_KEYS = frozenset(("icon", "x", "y", "s", "at", "rot", "on", "dx", "dy"))
-_ICON_LAYOUT_KEYS = frozenset(("name", "x", "y", "s", "at", "t", "label"))
+_PROP_LAYOUT_KEYS = frozenset(("icon", "x", "y", "s", "at", "rot", "on", "dx", "dy", "project_dir", "pinned", "layer", "z_y"))
+_ICON_LAYOUT_KEYS = frozenset(("name", "x", "y", "s", "at", "t", "label", "project_dir"))
 _LEGACY_INSERT_ACTIONS = frozenset((
     "drawer_pull",
     "envelope",
@@ -179,6 +185,10 @@ def _shot_context(sh: dict, sent_map: dict[int, str]) -> str:
 
 def _iter_shot_prop_refs(sh: dict):
     """Yield (name, opts) pairs referenced across a shot's prop/icon/bubble/item fields."""
+    if sh.get("kind") == "split":
+        for key in ("left", "right", "top", "bottom"):
+            if isinstance(sh.get(key), dict):
+                yield from _iter_shot_prop_refs(sh[key])
     for p in sh.get("props") or []:
         if isinstance(p, dict) and isinstance(p.get("icon"), str) and p["icon"]:
             opts = {k: v for k, v in p.items() if k not in _PROP_LAYOUT_KEYS}
@@ -205,13 +215,25 @@ def _iter_shot_prop_refs(sh: dict):
         if isinstance(bubble_icon, str) and bubble_icon:
             yield bubble_icon, {}
 
+    for inter in sh.get("interactions") or []:
+        name = inter.get("tool") if inter.get("kind") == "work" else (inter.get("item") or "envelope") if inter.get("kind") in ("place", "handover") else None
+        if name and name not in ("photo", "key", "screwdriver", "cloth", "pen"):
+            yield name, dict(inter.get("item_opts") or {})
+
     is_legacy_insert = sh.get("kind") == "insert" and sh.get("action") in _LEGACY_INSERT_ACTIONS
+    from .inserts import UNIVERSAL_ACTIONS
+    if sh.get("kind") == "insert" and sh.get("action") in UNIVERSAL_ACTIONS:
+        item = sh.get("item") or sh.get("prop") or "coffee_mug"
+        names = (sh.get("left_item") or item, sh.get("right_item") or item) if sh["action"] == "measure_compare" else (item,)
+        for name in names:
+            yield name, dict(sh.get("item_opts") or {})
+        return
     for key in ("item", "left_item", "right_item"):
         val = sh.get(key)
         if isinstance(val, str) and val:
             if is_legacy_insert and val in _LEGACY_INSERT_INTERNAL_ITEMS:
                 continue
-            yield val, {}
+            yield val, dict(sh.get("item_opts") or {})
 
 
 def collect_story_props(story: dict, timing: dict | None = None) -> list[dict]:
@@ -344,7 +366,7 @@ def render_props_sheet(project_dir: str, out_path: str | None = None) -> str:
         cx, cy = x0 + card_w * 0.5, y0 + 174
         try:
             draw_prop(c, name, cx, cy, 0.65, t=1.0, project_dir=project_dir, **opts)
-        except ValueError:
+        except (ValueError, ET.ParseError):
             rect(c, cx - 110, cy - 45, cx + 110, cy + 45, "#FFF2F0", LW, r=10, v=RED)
             label(c, "INVALID PROP", cx, cy + 8, 22, RED, font=KALAM, align="center", skew=0)
         c.restore()

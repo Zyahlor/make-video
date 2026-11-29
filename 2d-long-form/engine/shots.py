@@ -207,7 +207,7 @@ class Shot:
         self.layers = None; self._cam_offset = (0.0, 0.0)
         self.mod = resolve_modifiers(tl.story, self.spec)
         tfx = self.mod.get("time_fx")
-        if isinstance(tfx, dict) and "at" in tfx and tfx.get("freeze_t") is None:
+        if isinstance(tfx, dict) and tfx.get("at") is not None and tfx.get("freeze_t") is None:
             tfx_copy = dict(tfx)
             tfx_copy["freeze_t"] = self.cue(tfx["at"], 0.25)
             self.mod = dict(self.mod, time_fx=tfx_copy)
@@ -245,6 +245,15 @@ class Shot:
             return self.info if res is None else res
         layers, info = build_scene_layers(_build_mid, PW, PH, PADX, PADY)
         self.layers = layers; self.bg = layers.mid; self.info = info; self.glow = None
+        # Preserve the complete cached bitmap expected by legacy/custom draw_bg callers.
+        # Standard world composition still uses the separate planes for depth/parallax.
+        if layers.far is not None or layers.occluders or layers.fg is not None:
+            flat_buf, flat_surface = np_surface(PW, PH)
+            flat_c = flat_surface.getCanvas()
+            for image in [layers.far, layers.mid] + [img for _, img in layers.occluders] + [layers.fg]:
+                if image is not None:
+                    flat_c.drawImage(image, 0, 0)
+            self.bg = np_image(flat_buf)
         for a_ in self.actors:
             if a_.seat:
                 sx, sy = anchor_xy(self, a_.seat, (a_.x, a_.y - 115 * a_.s))
@@ -275,8 +284,8 @@ class Shot:
         )
         draw_weather(c, self.mod, effective_time(self.mod, t, self.t0, "weather"), seed=self.sh["k"] + 1)
 
-    def world_props(self, c, t):
-        for p in self.spec.get("props", []):
+    def world_props(self, c, t, props=None):
+        for p in self.spec.get("props", []) if props is None else props:
             tt = self.cue(p.get("at"), 0); u = K(t, tt, .35)
             if t >= tt:
                 sc = p.get("s", .6) * back(u, 1.5)
@@ -290,7 +299,7 @@ class Shot:
                     px += sdx
                     py += sdy
                 draw_prop(c, p["icon"], px, py, sc, t, rot=p.get("rot", 0), project_dir=self.tl.project_dir,
-                          **{k: v for k, v in p.items() if k not in ("icon", "x", "y", "s", "at", "rot", "on", "dx", "dy", "pinned", "project_dir")})
+                          **{k: v for k, v in p.items() if k not in ("icon", "x", "y", "s", "at", "rot", "on", "dx", "dy", "pinned", "project_dir", "z_y", "layer")})
 
     def label_max_w(self, x): return max(400, min(1500, 2 * min(x, W - x) - 140))
 
@@ -796,9 +805,11 @@ class POV(Shot):
 
     def world(self, c, t):
         super().world(c, t)
+        hand_t = effective_time(self.mod, t, self.t0, self.spec.get("who") or "prop")
+        prop_t = effective_time(self.mod, t, self.t0, "prop")
         if self.hands != "none" or self.item:
-            sw_x = 6.0 * math.sin(t * 1.7)
-            sw_y = 9.0 * math.cos(t * 1.4)
+            sw_x = 6.0 * math.sin(hand_t * 1.7)
+            sw_y = 9.0 * math.cos(hand_t * 1.4)
             cuff = self.hand.get("shirt", "#F4EFE2")
             if self.hands == "two":
                 sleeve(c, 380 + sw_x * 0.5, 1280 + sw_y * 0.5, 960 + sw_x - 115, 760 + sw_y,
@@ -815,7 +826,7 @@ class POV(Shot):
                 opts.pop("project_dir", None)
                 draw_prop(
                     c, self.item, 960 + sw_x, 650 + sw_y,
-                    self.spec.get("item_scale", 1.25), t,
+                    self.spec.get("item_scale", 1.25), prop_t,
                     project_dir=self.tl.project_dir, **opts,
                 )
 
@@ -961,16 +972,17 @@ class Split(Shot):
                 c.clipPath(panel["path"], doAntiAlias=True)
                 self.night = (panel["time"] == "night")
                 for a in panel["actors"]:
-                    a.draw(c, t)
+                    a.draw(c, effective_time(self.mod, t, self.t0, a.d["id"]))
+                prop_t = effective_time(self.mod, t, self.t0, "prop")
                 for pr in panel["props"]:
                     tt = self.cue(pr.get("at"), 0)
-                    if t >= tt:
-                        u = K(t, tt, 0.35)
+                    if prop_t >= tt:
+                        u = K(prop_t, tt, 0.35)
                         sc = pr.get("s", 0.6) * back(u, 1.5)
                         px = pr.get("x", panel["cx"])
                         py = pr.get("y", panel["cy"] + 160.0)
                         draw_prop(
-                            c, pr["icon"], px, py, sc, t,
+                            c, pr["icon"], px, py, sc, prop_t,
                             rot=pr.get("rot", 0), project_dir=self.tl.project_dir,
                             **{k: v for k, v in pr.items() if k not in ("icon", "x", "y", "s", "at", "rot", "project_dir")},
                         )
@@ -985,10 +997,11 @@ class Split(Shot):
                 c.restore()
         finally:
             self.night = prev_night
-        self.world_props(c, t)
+        self.world_props(c, effective_time(self.mod, t, self.t0, "prop"))
         sx0, sy0 = self.seam[0]
         sx1, sy1 = self.seam[1]
         c.drawLine(sx0, sy0, sx1, sy1, ink(LW * 2.2, '#18161B'))
+        draw_weather(c, self.mod, effective_time(self.mod, t, self.t0, "weather"), seed=self.sh["k"] + 1)
 
     def default_zoom(self): return 1.04
 
@@ -1165,7 +1178,7 @@ class Counter(Shot):
         cmp_ = self.spec.get("compare"); self.cmp = dict(cmp_, t=self.cue(cmp_.get("at"), .6)) if cmp_ else None
         self.events += [("tick", self.ct)] + ([("pop", self.cmp["t"])] if self.cmp else [])
 
-    def build_bg(self, c): self.info = SETS["void"](c, {"color": self.spec.get("color", "#F3E6C8"), "floor": False})
+    def build_bg(self, c): self.info = SETS["void"](c, {"color": self.spec.get("color") or "#F3E6C8", "floor": False})
 
     def world(self, c, t):
         self.draw_bg(c); v = self.v; u = ease_out(K(t, self.ct, v.get("dur", 1.3)))
@@ -1174,7 +1187,7 @@ class Counter(Shot):
         val = lerp(v.get("from", 0), v["to"], u); txt = f"{v.get('prefix', '')}{nf(val)}{v.get('suffix', '')}"
         full = f"{v.get('prefix', '')}{nf(v['to'])}{v.get('suffix', '')}"; size = fit_size(full, 240, 1500, MARKER); pu = pop(K(t, self.ct, .3))
         y = 470 if self.cmp or self.spec.get("caption") else 600
-        bg_col = self.spec.get("color", "#F3E6C8")
+        bg_col = self.spec.get("color") or "#F3E6C8"
         raw_num_col = colr(v.get("color"), LIME)
         num_stroke = 12 if contrast_ratio(raw_num_col, bg_col) < 4.5 else 0
         num_col, num_stroke, num_scol = ensure_readable_style(raw_num_col, bg_col, stroke=num_stroke)
@@ -1205,11 +1218,11 @@ class Icon(Shot):
         self.events += [("pop", d["t"]) for d in self.icons]
         for d in self.spec.get("chars", []): self.actors.append(Actor(self, d, d.get("x", 1650), 1010, d.get("s", .8), d.get("face", -.6)))
 
-    def build_bg(self, c): self.info = SETS["void"](c, {"color": self.spec.get("color", "#F3E6C8"), "floor": bool(self.spec.get("chars"))})
+    def build_bg(self, c): self.info = SETS["void"](c, {"color": self.spec.get("color") or "#F3E6C8", "floor": bool(self.spec.get("chars"))})
 
     def world(self, c, t):
         super().world(c, t)
-        bg_col = self.spec.get("color", "#F3E6C8")
+        bg_col = self.spec.get("color") or "#F3E6C8"
         cap_col, cap_stroke, cap_scol = ensure_readable_style(INK, bg_col, stroke=0)
         for d in self.icons:
             if t < d["t"]: continue
@@ -1311,9 +1324,12 @@ class Crowd(Shot):
     def world(self, c, t):
         self.draw_bg(c); em = self.spec.get("emotion", "neutral"); e = EMOTIONS.get(em, EMOTIONS["neutral"])
         for (x, y, s, look, f, ph) in self.people:
-            draw_char(c, x, y, s, look, face=f, eyes='closed' if blink(t, 2.6, ph) else e[0], mouth=e[1], brow=e[2], brow_tilt=e[3],
-                      bob=3 * abs(math.sin(t * 2 + ph)), tilt=2 * math.sin(t * 1.7 + ph), light=-1)
+            entity = self.spec.get("highlight") if self.hl and (x, y) == (self.hl["x"], self.hl["y"]) else "pedestrian"
+            at = effective_time(self.mod, t, self.t0, entity)
+            draw_char(c, x, y, s, look, face=f, eyes='closed' if blink(at, 2.6, ph) else e[0], mouth=e[1], brow=e[2], brow_tilt=e[3],
+                      bob=3 * abs(math.sin(at * 2 + ph)), tilt=2 * math.sin(at * 1.7 + ph), light=-1)
         if self.hl: ring(c, self.hl["x"], self.hl["y"] - 330 * self.hl["s"], 190 * self.hl["s"] + 40, 330 * self.hl["s"] + 40, (t - self.hl["t"]) / .45)
+        draw_weather(c, self.mod, effective_time(self.mod, t, self.t0, "weather"), seed=self.sh["k"] + 1)
 
     def light_on(self): return self.time != "day"
     def extra_lights(self): return []

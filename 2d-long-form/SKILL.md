@@ -11,6 +11,9 @@ You don't write drawing code. You write a **`story.json` storyboard** (shot kind
 
 ## Hard rules
 
+- **Visual QA gates before render:** `sentences → align → story.json → props → audit → stills → render`. Run `python -m engine props <P>` and inspect `<P>/work/props_sheet.jpg`. Run `python -m engine audit <P>` and resolve missing props; review noun gaps, static actions and repetitive framing. Run `python -m engine stills <P>` and compare every frame with the spoken caption below it (`[silent card]` for pauses). Render after these three gates. Audit is phrase-based and advisory; a clear report still requires visual inspection.
+- **Prefer declarative staging:** project/core SVG/PNG props and smart states, 2.5D layers, `angle`, `ots`/`pov`/`split`, world `modifiers` and universal inserts. See `references/story-format.md` for fields and examples.
+
 - **Always talk to the user in Vietnamese** (every reply, question, idea list, progress update, recording tip and delivery note), whatever the market language is. Address the user as "anh" and yourself as "em".
 - **Market language decides the content, not the conversation.** The spoken script, titles, thumbnail text, on-screen labels, chapter cards and the speech model all follow the chosen market (en, vi, fr or de). The conversation stays in Vietnamese.
 - **Original characters only.** Copy the *style*, never another channel's characters, logos, thumbnails, series names or videos shot for shot. Real people are generic puppets with a name tag, never a likeness. No brand mascots.
