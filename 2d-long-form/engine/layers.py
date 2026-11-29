@@ -1,0 +1,136 @@
+"""2.5D multi-plane scene layer cache, Z-sorted occluder compositor, and camera parallax."""
+from __future__ import annotations
+
+from dataclasses import dataclass
+from typing import Callable
+
+import skia
+
+from .interactions import draw_interactions
+from .kit import C, LINEAR, np_image, np_surface
+
+BEHIND_SEATS = frozenset(("counter_back", "barista", "desk_back", "table_back", "booth_back"))
+
+
+@dataclass
+class SceneLayers:
+    far: skia.Image | None
+    mid: skia.Image
+    occluders: list[tuple[float, skia.Image]]
+    fg: skia.Image | None
+    signs: list[tuple[float, float, float, float]]
+
+
+def build_scene_layers(
+    build_mid_fn: Callable[[skia.Canvas], dict | None],
+    pw: int,
+    ph: int,
+    padx: int,
+    pady: int,
+) -> tuple[SceneLayers, dict]:
+    """Rasterize static scene planes once into premultiplied Skia images.
+
+    Legacy sets without ``far_fn``, ``occluders``, or ``fg_fn`` allocate only the
+    ``mid`` surface (zero extra Skia surfaces).
+    """
+    mid_buf, mid_surf = np_surface(pw, ph)
+    mc = mid_surf.getCanvas()
+    mc.clear(C((0, 0, 0), 0))
+    mc.save()
+    mc.translate(padx, pady)
+    info = build_mid_fn(mc)
+    mc.restore()
+    mid = np_image(mid_buf)
+
+    if info is None:
+        info = {}
+
+    far: skia.Image | None = None
+    far_fn = info.get("far_fn")
+    if callable(far_fn):
+        far_buf, far_surf = np_surface(pw, ph)
+        fc = far_surf.getCanvas()
+        fc.clear(C((0, 0, 0)))
+        fc.save()
+        fc.translate(padx, pady)
+        far_fn(fc)
+        fc.restore()
+        far = np_image(far_buf)
+
+    occluders: list[tuple[float, skia.Image]] = []
+    for z_y, draw_fn in info.get("occluders") or []:
+        obuf, osurf = np_surface(pw, ph)
+        oc = osurf.getCanvas()
+        oc.clear(C((0, 0, 0), 0))
+        oc.save()
+        oc.translate(padx, pady)
+        draw_fn(oc)
+        oc.restore()
+        occluders.append((float(z_y), np_image(obuf)))
+    occluders.sort(key=lambda item: item[0])
+
+    fg: skia.Image | None = None
+    fg_fn = info.get("fg_fn")
+    if callable(fg_fn):
+        fg_buf, fg_surf = np_surface(pw, ph)
+        fgc = fg_surf.getCanvas()
+        fgc.clear(C((0, 0, 0), 0))
+        fgc.save()
+        fgc.translate(padx, pady)
+        fg_fn(fgc)
+        fgc.restore()
+        fg = np_image(fg_buf)
+
+    signs = list(info.get("signs") or [])
+    return SceneLayers(far=far, mid=mid, occluders=occluders, fg=fg, signs=signs), info
+
+
+def actor_sort_y(actor) -> float:
+    """Compute depth sort coordinate for an actor based on its depth layer."""
+    layer = getattr(actor, "layer", "mid")
+    if layer == "behind":
+        return float(actor.y) - 220.0
+    if layer == "fore":
+        return float(actor.y) + 220.0
+    return float(actor.y)
+
+
+def composite_world(
+    c: skia.Canvas,
+    shot,
+    t: float,
+    cam_dx: float = 0.0,
+    cam_dy: float = 0.0,
+    extra_items: list[tuple[float, int, Callable]] | None = None,
+) -> None:
+    """Composite far, mid, Z-sorted actors/extras/occluders, props, interactions, and fg."""
+    from .shots import PADX, PADY
+
+    padx, pady = PADX, PADY
+    layers = getattr(shot, "layers", None)
+    if layers is not None:
+        if layers.far is not None:
+            c.drawImage(layers.far, -padx + cam_dx * 0.18, -pady + cam_dy * 0.10, LINEAR)
+        c.drawImage(layers.mid, -padx, -pady, LINEAR)
+    else:
+        shot.draw_bg(c)
+
+    items: list[tuple[float, int, Callable[[], None]]] = [
+        (actor_sort_y(a), 1, (lambda a_=a: a_.draw(c, t))) for a in shot.actors
+    ]
+    if extra_items:
+        items.extend(extra_items)
+    if layers is not None and layers.occluders:
+        items.extend(
+            (oz, 2, (lambda img_=oimg: c.drawImage(img_, -padx, -pady, LINEAR)))
+            for oz, oimg in layers.occluders
+        )
+
+    for _, _, draw_fn in sorted(items, key=lambda it: (it[0], it[1])):
+        draw_fn()
+
+    shot.world_props(c, t)
+    draw_interactions(c, shot, t)
+
+    if layers is not None and layers.fg is not None:
+        c.drawImage(layers.fg, -padx - cam_dx * 0.12, -pady - cam_dy * 0.06, LINEAR)

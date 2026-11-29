@@ -115,6 +115,7 @@ def draw_frame(shot, fr_, f, whip_in, whip_out):
         img = fr_.frozen
     else:
         dx, dy = wx + shx, shy
+        shot._cam_offset = (fx - W * 0.5, fy - H * 0.5)
         c.clear(C((0, 0, 0))); _cam(c, z, fx, fy, rot, dx, dy); shot.world(c, t); c.restore()
         if shot.mask is not None:
             mc = fr_.msurf.getCanvas(); mc.clear(C((255, 255, 255))); _cam(mc, z, fx, fy, rot, dx, dy); mc.drawImage(shot.mask, -SH.PADX, -SH.PADY, LINEAR); mc.restore()

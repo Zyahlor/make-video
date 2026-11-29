@@ -1,0 +1,316 @@
+import unittest
+from unittest import mock
+import numpy as np
+import skia
+
+from engine import kit, shots, render
+from engine.timeline import Timeline
+
+
+def _mini_story(shots_spec, cast=None):
+    return {
+        "title": "LayerDepthTest",
+        "template": "essay",
+        "cast": cast or {
+            "barista": {"skin": "fair", "outfit": "tshirt", "color": "#D62828", "hair": "short"},
+            "customer": {"skin": "light", "outfit": "tshirt", "color": "#D62828", "hair": "bun"},
+        },
+        "shots": shots_spec,
+    }
+
+
+def _mini_timing(n_sents=2, dur=3.0):
+    sents = []
+    for i in range(n_sents):
+        t0 = i * dur
+        sents.append({
+            "i": i, "start": t0, "end": t0 + dur, "text": f"sentence {i} cue",
+            "words": [
+                {"w": "sentence", "n": "sentence", "t": t0},
+                {"w": "cue", "n": "cue", "t": t0 + 1.0},
+            ],
+        })
+    return {"duration": n_sents * dur, "sentences": sents}
+
+
+class _DummyEnv:
+    key = "dummy-layers"
+
+    def mouth(self, t):
+        return "closed"
+
+
+def _rgb_at(buf: np.ndarray, x: int, y: int) -> tuple[int, int, int]:
+    """Read (R, G, B) at design-space pixel (x, y) accounting for OS scale and BGR order."""
+    px = int(round(x * (buf.shape[1] / kit.W)))
+    py = int(round(y * (buf.shape[0] / kit.H)))
+    pix = buf[py, px]
+    if kit.BGR:
+        return int(pix[2]), int(pix[1]), int(pix[0])
+    return int(pix[0]), int(pix[1]), int(pix[2])
+
+
+def _rgb_patch(buf: np.ndarray, x0: int, y0: int, x1: int, y1: int) -> np.ndarray:
+    """Return HxWx3 RGB slice in design-space coordinates."""
+    sx = buf.shape[1] / kit.W
+    sy = buf.shape[0] / kit.H
+    patch = buf[int(y0 * sy):int(y1 * sy), int(x0 * sx):int(x1 * sx), :3]
+    return patch[..., ::-1] if kit.BGR else patch
+
+
+class SceneLayerTests(unittest.TestCase):
+    def _build_shot(self, spec, cast=None):
+        story = _mini_story([spec], cast=cast)
+        tl = Timeline(story, _mini_timing(1, 3.0))
+        built_cast = {k: kit.make_look(v) for k, v in story["cast"].items()}
+        env = _DummyEnv()
+        return shots.build(tl.shots[0], tl, built_cast, env)
+
+    def test_legacy_minimal_set_allocates_only_mid_layer(self):
+        from engine import layers as layers_mod
+
+        calls = []
+        orig_np_surface = layers_mod.np_surface
+
+        def _counting_surface(*args, **kwargs):
+            calls.append((args, kwargs))
+            return orig_np_surface(*args, **kwargs)
+
+        with mock.patch.object(layers_mod, "np_surface", side_effect=_counting_surface):
+            shot = self._build_shot({
+                "kind": "wide",
+                "set": "void",
+                "time": "day",
+                "s": [0],
+                "chars": [{"id": "customer", "x": 960}],
+            })
+
+        self.assertIsNotNone(shot.layers)
+        self.assertIsNone(shot.layers.far)
+        self.assertIsNone(shot.layers.fg)
+        self.assertEqual(shot.layers.occluders, [])
+        self.assertIsNotNone(shot.layers.mid)
+        self.assertIs(shot.bg, shot.layers.mid)
+        self.assertEqual(len(calls), 1, "Legacy set must allocate only the mid surface in build_scene_layers")
+
+    def test_legacy_build_bg_override_returning_none_still_populates_info(self):
+        story = _mini_story([{"kind": "wide", "set": "void", "time": "day", "s": [0], "chars": []}])
+        tl = Timeline(story, _mini_timing(1, 3.0))
+        built_cast = {k: kit.make_look(v) for k, v in story["cast"].items()}
+
+        class _LegacySubShot(shots.Shot):
+            def build_bg(self, c):
+                c.drawRect(skia.Rect(0, 0, kit.W, kit.H), kit.fp("#223344"))
+                self.info = {"floor": 990, "ambient": None, "lights": [], "bulbs": [], "custom_flag": True}
+                # Explicitly returns None like all legacy subclasses
+
+        sh = _LegacySubShot(tl.shots[0], tl, built_cast, _DummyEnv())
+        sh.prepare()
+        self.assertTrue(sh.info.get("custom_flag"))
+        self.assertIsNotNone(sh.layers)
+        self.assertIsNone(sh.layers.far)
+        self.assertIs(sh.bg, sh.layers.mid)
+
+    def test_behind_seats_default_layer_and_explicit_override(self):
+        from engine.layers import BEHIND_SEATS, actor_sort_y
+
+        self.assertEqual(
+            BEHIND_SEATS,
+            frozenset(("counter_back", "barista", "desk_back", "table_back", "booth_back")),
+        )
+        shot = self._build_shot({
+            "kind": "wide",
+            "set": "void",
+            "time": "day",
+            "s": [0],
+            "chars": [
+                {"id": "barista", "x": 600, "y": 1000, "seat": "barista"},
+                {"id": "customer", "x": 1200, "y": 1000, "seat": "barista", "layer": "fore"},
+            ],
+        })
+        a_behind, a_fore = shot.actors
+        self.assertEqual(a_behind.layer, "behind")
+        self.assertEqual(a_fore.layer, "fore")
+        self.assertAlmostEqual(actor_sort_y(a_behind), 780.0)
+        self.assertAlmostEqual(actor_sort_y(a_fore), 1220.0)
+
+    def test_z_occluder_hides_barista_legs_but_not_customer(self):
+        def _test_counter_set(c, o):
+            c.drawRect(skia.Rect(-500, -300, kit.W + 500, kit.H + 300), kit.fp("#182030"))
+
+            def _draw_counter(oc):
+                oc.drawRect(skia.Rect(150, 760, 1770, 1020), kit.fp("#00FF00"))
+
+            return {
+                "floor": 1010,
+                "ambient": None,
+                "lights": [],
+                "bulbs": [],
+                "occluders": [(960.0, _draw_counter)],
+            }
+
+        with mock.patch.dict(shots.SETS, {"_test_counter": _test_counter_set}):
+            shot = self._build_shot({
+                "kind": "wide",
+                "set": "_test_counter",
+                "time": "day",
+                "s": [0],
+                "chars": [
+                    {"id": "barista", "x": 600, "y": 1010, "layer": "behind", "pose": "idle"},
+                    {"id": "customer", "x": 1320, "y": 1010, "layer": "mid", "pose": "idle"},
+                ],
+            })
+
+        buf, surf = kit.np_surface(kit.W, kit.H)
+        c = surf.getCanvas()
+        c.clear(kit.C((0, 0, 0)))
+        shot.world(c, shot.t0 + 0.5)
+
+        # Behind-actor lower torso at (600, 820) must be occluded by bright green counter (#00FF00)
+        r_b, g_b, b_b = _rgb_at(buf, 600, 820)
+        self.assertGreater(g_b, 220, f"Expected green counter over behind-actor torso, got {(r_b, g_b, b_b)}")
+        self.assertLess(r_b, 30, f"Expected behind-actor red torso hidden by counter, got {(r_b, g_b, b_b)}")
+
+        # Behind-actor head at (600, 580) is above counter (y < 760) and should NOT be green or bg-only
+        r_bh, g_bh, b_bh = _rgb_at(buf, 600, 580)
+        self.assertGreater(r_bh, 140, f"Expected behind-actor head visible above counter, got {(r_bh, g_bh, b_bh)}")
+
+        # Mid/front-actor lower torso at (1320, 820) must draw ON TOP of green counter (red suit)
+        r_f, g_f, b_f = _rgb_at(buf, 1320, 820)
+        self.assertGreater(r_f, 160, f"Expected front-actor red torso over green counter, got {(r_f, g_f, b_f)}")
+        self.assertLess(g_f, 90, f"Expected front-actor to cover green counter, got {(r_f, g_f, b_f)}")
+
+    def test_night_mask_darkens_occluders_consistently(self):
+        def _test_night_occ_set(c, o):
+            c.drawRect(skia.Rect(-500, -300, kit.W + 500, kit.H + 300), kit.fp("#202840"))
+
+            def _draw_white_occ(oc):
+                oc.drawRect(skia.Rect(140, 220, 520, 620), kit.fp("#FFFFFF"))
+
+            return {
+                "floor": 1010,
+                "ambient": "#4C5CA0",
+                "lights": [],
+                "bulbs": [],
+                "occluders": [(950.0, _draw_white_occ)],
+            }
+
+        with mock.patch.dict(shots.SETS, {"_test_night_occ": _test_night_occ_set}):
+            shot = self._build_shot({
+                "kind": "wide",
+                "set": "_test_night_occ",
+                "time": "night",
+                "cam": "static",
+                "s": [0],
+                "chars": [{"id": "customer", "x": 1580, "y": 1010}],
+            })
+
+        fr = render.Frame()
+        render.draw_frame(shot, fr, shot.f0 + 10, False, False)
+
+        # Sample center of white occluder patch well outside the customer's light pool on the right
+        patch = _rgb_patch(fr.buf, 220, 320, 440, 520)
+        mean_rgb = patch.mean(axis=(0, 1))
+        mean_luma = float(0.2126 * mean_rgb[0] + 0.7152 * mean_rgb[1] + 0.0722 * mean_rgb[2])
+        self.assertLess(mean_luma, 200.0, f"Night mask should darken white occluder below 200, got luma={mean_luma:.1f} rgb={mean_rgb}")
+        self.assertGreater(mean_luma, 25.0, f"White occluder should still be visible under night mask, got luma={mean_luma:.1f}")
+
+    def test_far_layer_parallax_shifts_with_camera_offset(self):
+        def _test_parallax_set(c, o):
+            # Mid layer leaves a transparent window opening from y=100..500 so far layer shows through
+            c.drawRect(skia.Rect(-500, 500, kit.W + 500, kit.H + 300), kit.fp("#242424"))
+
+            def _draw_far(fc):
+                fc.drawRect(skia.Rect(-500, -300, kit.W + 500, kit.H + 300), kit.fp("#101428"))
+                fc.drawRect(skia.Rect(900, 120, 960, 460), kit.fp("#FF2020"))
+
+            def _draw_fg(fgc):
+                fgc.drawRect(skia.Rect(900, 620, 960, 920), kit.fp("#2040FF"))
+
+            return {
+                "floor": 1010,
+                "ambient": None,
+                "lights": [],
+                "bulbs": [],
+                "far_fn": _draw_far,
+                "fg_fn": _draw_fg,
+                "signs": [(100.0, 200.0, 300.0, 260.0)],
+            }
+
+        with mock.patch.dict(shots.SETS, {"_test_parallax": _test_parallax_set}):
+            shot = self._build_shot({
+                "kind": "wide",
+                "set": "_test_parallax",
+                "time": "day",
+                "s": [0],
+                "chars": [],
+            })
+
+        self.assertIsNotNone(shot.layers.far)
+        self.assertIsNotNone(shot.layers.fg)
+        self.assertEqual(shot.layers.signs, [(100.0, 200.0, 300.0, 260.0)])
+
+        def _render_world_and_find_x(cam_dx: float, y_band: tuple[int, int], channel: str) -> float:
+            shot._cam_offset = (cam_dx, 0.0)
+            buf, surf = kit.np_surface(kit.W, kit.H)
+            c = surf.getCanvas()
+            c.clear(kit.C((0, 0, 0)))
+            shot.world(c, shot.t0 + 0.5)
+            rgb = _rgb_patch(buf, 0, y_band[0], kit.W, y_band[1])
+            if channel == "red":
+                mask = (rgb[..., 0] > 200) & (rgb[..., 1] < 80) & (rgb[..., 2] < 80)
+            else:
+                mask = (rgb[..., 2] > 200) & (rgb[..., 0] < 80) & (rgb[..., 1] < 100)
+            xs = np.where(mask)[1]
+            self.assertGreater(len(xs), 100, f"Marker {channel} not found in band {y_band}")
+            return float(xs.mean())
+
+        far_x0 = _render_world_and_find_x(0.0, (140, 440), "red")
+        far_x1 = _render_world_and_find_x(200.0, (140, 440), "red")
+        self.assertAlmostEqual(far_x1 - far_x0, 200.0 * 0.18, delta=1.5)
+
+        fg_x0 = _render_world_and_find_x(0.0, (640, 900), "blue")
+        fg_x1 = _render_world_and_find_x(200.0, (640, 900), "blue")
+        self.assertAlmostEqual(fg_x1 - fg_x0, -200.0 * 0.12, delta=1.5)
+
+    def test_draw_frame_sets_cam_offset_and_wide_crowd_sorts_with_occluders(self):
+        def _test_crowd_occ(c, o):
+            c.drawRect(skia.Rect(-500, -300, kit.W + 500, kit.H + 300), kit.fp("#223044"))
+
+            def _occ1(oc):
+                oc.drawRect(skia.Rect(200, 820, 600, 1020), kit.fp("#448844"))
+
+            def _occ2(oc):
+                oc.drawRect(skia.Rect(1200, 820, 1600, 1020), kit.fp("#448888"))
+
+            return {
+                "floor": 1010,
+                "ambient": None,
+                "lights": [],
+                "bulbs": [],
+                # Deliberately unsorted + equal z_y tie to verify sorting safety
+                "occluders": [(960.0, _occ2), (960.0, _occ1)],
+            }
+
+        with mock.patch.dict(shots.SETS, {"_test_crowd_occ": _test_crowd_occ}):
+            shot = self._build_shot({
+                "kind": "wide",
+                "set": "_test_crowd_occ",
+                "time": "day",
+                "cam": "pan_right",
+                "crowd": {"count": 4, "seed": 1},
+                "s": [0],
+                "chars": [
+                    {"id": "barista", "x": 700, "y": 1010},
+                    {"id": "customer", "x": 1200, "y": 1010},
+                ],
+            })
+
+        fr = render.Frame()
+        render.draw_frame(shot, fr, shot.f0 + 1, False, False)
+        # pan_right starts around fx=820 != 960 -> _cam_offset[0] should be non-zero
+        self.assertNotAlmostEqual(shot._cam_offset[0], 0.0, delta=10.0)
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -8,6 +8,7 @@ from .props import DOCS, draw_prop, sleeve, bills, arrow
 from .fx import poplabel, stamp, tag, lower_third, typed, ring, bubble, number_badge
 from .templates import allow_poplabels
 from .interactions import anchor_xy, prepare_interactions, draw_interactions
+from .layers import BEHIND_SEATS, build_scene_layers, composite_world
 
 PADX, PADY = 420, 260
 LABEL_SLOTS = [(330, -5), (560, 4), (780, -3), (200, 5)]
@@ -63,6 +64,7 @@ class Actor:
         self.cur_posture = self.base["posture"]
         self.cur_x = self.x
         self.seat = d.get("seat")
+        self.layer = d.get("layer") or ("behind" if self.seat in BEHIND_SEATS else "mid")
         self.beats = sorted([dict(b, t=shot.cue(b.get("at"))) for b in shot.spec.get("beats", []) if b.get("who", d["id"]) == d["id"]]
                             + [dict(b, t=shot.cue(b.get("at"))) for b in d.get("beats", [])], key=lambda b: b["t"])
         talk_spec = d.get("talk", shot.spec.get("talk") if shot.spec.get("who") == d["id"] else None)
@@ -200,6 +202,7 @@ class Shot:
         self.t0, self.t1 = sh["t0"], sh["t1"]; self.f0, self.f1 = sh["f0"], sh["f1"]
         self.time = self.spec.get("time", "night"); self.night = self.time == "night"; self.dark_ok = True
         self.setname = self.spec.get("set"); self.info = None; self.bg = None; self.mask = None
+        self.layers = None; self._cam_offset = (0.0, 0.0)
         self.actors = []; self.cam = self.spec.get("cam", {}); self.shakes = []; self.events = []
         self.labels = []
         for i, L in enumerate(self.spec.get("labels", [])):
@@ -227,10 +230,13 @@ class Shot:
         self.info = SETS[self.setname or "void"](c, o)
 
     def prepare(self):
-        """Cache the static background, the light map (multiply) and the glow map (add) for the whole shot."""
+        """Cache the static background planes, the light map (multiply) and the glow map (add) for the whole shot."""
         PW, PH = W + 2 * PADX, H + 2 * PADY
-        a, surf = np_surface(PW, PH); c = surf.getCanvas(); c.clear(C((0, 0, 0))); c.save(); c.translate(PADX, PADY); self.build_bg(c); c.restore()
-        self.bg = np_image(a); info = self.info or {}; self.glow = None
+        def _build_mid(c):
+            res = self.build_bg(c)
+            return self.info if res is None else res
+        layers, info = build_scene_layers(_build_mid, PW, PH, PADX, PADY)
+        self.layers = layers; self.bg = layers.mid; self.info = info; self.glow = None
         for a_ in self.actors:
             if a_.seat:
                 sx, sy = anchor_xy(self, a_.seat, (a_.x, a_.y - 115 * a_.s))
@@ -254,10 +260,7 @@ class Shot:
 
     # --- per-frame layers
     def world(self, c, t):
-        self.draw_bg(c)
-        for a in sorted(self.actors, key=lambda a: a.y): a.draw(c, t)
-        self.world_props(c, t)
-        draw_interactions(c, self, t)
+        composite_world(c, self, t, self._cam_offset[0], self._cam_offset[1])
 
     def world_props(self, c, t):
         for p in self.spec.get("props", []):
@@ -517,17 +520,8 @@ class Wide(Shot):
         )
 
     def world(self, c, t):
-        if not self.pedestrians:
-            return super().world(c, t)
-        self.draw_bg(c)
-        items = [(a.y, 1, a) for a in self.actors] + [(p["y"], 0, p) for p in self.pedestrians]
-        for _, kind_flag, obj in sorted(items, key=lambda it: (it[0], it[1])):
-            if kind_flag == 1:
-                obj.draw(c, t)
-            else:
-                self._draw_ped(c, obj, t)
-        self.world_props(c, t)
-        draw_interactions(c, self, t)
+        extra = [(float(p["y"]), 0, (lambda p_=p: self._draw_ped(c, p_, t))) for p in self.pedestrians] if self.pedestrians else None
+        composite_world(c, self, t, self._cam_offset[0], self._cam_offset[1], extra_items=extra)
 
     def default_zoom(self): return 1.13
 
