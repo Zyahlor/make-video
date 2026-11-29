@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 300">
+  <!-- Temple arms extending behind lenses -->
+  <path d="M 32 152 L 54 96 C 58 84, 72 80, 82 88" fill="none" stroke="#18161B" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M 32 152 L 54 96 C 58 84, 72 80, 82 88" fill="none" stroke="#5E4638" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M 268 152 L 246 96 C 242 84, 228 80, 218 88" fill="none" stroke="#18161B" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M 268 152 L 246 96 C 242 84, 228 80, 218 88" fill="none" stroke="#5E4638" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+
+  <!-- Nose bridge -->
+  <path d="M 134 156 C 142 142, 158 142, 166 156" fill="none" stroke="#18161B" stroke-width="10" stroke-linecap="round"/>
+
+  <!-- Left lens -->
+  <circle cx="88" cy="166" r="48" fill="#CBE7F6"/>
+  <path d="M 122 132 A 48 48 0 0 1 54 200 A 44 44 0 0 0 122 132 Z" fill="#9BC8E2"/>
+  <line x1="62" y1="144" x2="82" y2="124" stroke="#FFFFFF" stroke-width="8" stroke-linecap="round" opacity="0.9"/>
+  <line x1="60" y1="166" x2="96" y2="130" stroke="#FFFFFF" stroke-width="4.5" stroke-linecap="round" opacity="0.8"/>
+  <circle cx="88" cy="166" r="48" fill="none" stroke="#18161B" stroke-width="11"/>
+  <circle cx="88" cy="166" r="48" fill="none" stroke="#5E4638" stroke-width="3.5"/>
+
+  <!-- Right lens -->
+  <circle cx="212" cy="166" r="48" fill="#CBE7F6"/>
+  <path d="M 246 132 A 48 48 0 0 1 178 200 A 44 44 0 0 0 246 132 Z" fill="#9BC8E2"/>
+  <line x1="186" y1="144" x2="206" y2="124" stroke="#FFFFFF" stroke-width="8" stroke-linecap="round" opacity="0.9"/>
+  <line x1="184" y1="166" x2="220" y2="130" stroke="#FFFFFF" stroke-width="4.5" stroke-linecap="round" opacity="0.8"/>
+  <circle cx="212" cy="166" r="48" fill="none" stroke="#18161B" stroke-width="11"/>
+  <circle cx="212" cy="166" r="48" fill="none" stroke="#5E4638" stroke-width="3.5"/>
+
+  <!-- Hinge end-pieces -->
+  <rect x="28" y="150" width="14" height="12" rx="4" fill="#E6B44C" stroke="#18161B" stroke-width="5"/>
+  <rect x="258" y="150" width="14" height="12" rx="4" fill="#E6B44C" stroke="#18161B" stroke-width="5"/>
+</svg>

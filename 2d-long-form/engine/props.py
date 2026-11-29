@@ -365,7 +365,44 @@ ICONS = dict(blue_key=ic_blue_key, mailbox=ic_mailbox, envelope=ic_envelope, rad
              calendar=ic_calendar, target=ic_target, car=ic_car, bicycle=ic_bicycle, runner=ic_runner, venus=ic_venus, sun=ic_sun, money=ic_money, marshmallow=ic_marshmallow, shopping=ic_shopping)
 
 
-def draw_prop(c, name, x, y, s, t, rot=0, **o):
-    if name not in ICONS: raise ValueError(f"unknown icon '{name}'. Options: {', '.join(sorted(ICONS))}")
-    c.save(); c.translate(x, y); c.rotate(rot); c.scale(s, s)
-    c.drawOval(skia.Rect(-170, 150, 170, 200), fp((0, 0, 0), 40, blur=12)); ICONS[name](c, t, o); c.restore()
+from .assets import load_raster_prop, resolve_prop_source
+from .smart_props import SMART_PROPS, STATEFUL_KEYS
+
+
+def _draw_raster_prop(c, kind, path, s):
+    target_px = int(max(256, min(768, round(320 * abs(s)))))
+    img = load_raster_prop(kind, path, target_px=target_px)
+    w, h = img.width(), img.height()
+    if w > 0 and h > 0 and w != h:
+        scale = 320.0 / max(w, h)
+        hw, hh = (w * scale) * 0.5, (h * scale) * 0.5
+        dst = skia.Rect(-hw, -hh, hw, hh)
+    else:
+        dst = skia.Rect(-160, -160, 160, 160)
+    c.drawImageRect(img, dst, LINEAR)
+
+
+def draw_prop(c, name, x, y, s, t, rot=0, project_dir=None, **o):
+    kind, path = resolve_prop_source(name, project_dir)
+    c.save()
+    try:
+        c.translate(x, y)
+        c.rotate(rot)
+        c.scale(s, s)
+        if kind != "missing" and o.get("shadow", True):
+            c.drawOval(skia.Rect(-170, 150, 170, 200), fp((0, 0, 0), 40, blur=12))
+
+        if kind in ("project_svg", "project_png"):
+            _draw_raster_prop(c, kind, path, s)
+        elif name in SMART_PROPS and (any(k in STATEFUL_KEYS for k in o) or kind == "smart"):
+            SMART_PROPS[name](c, t, o)
+        elif kind == "core_svg":
+            _draw_raster_prop(c, kind, path, s)
+        elif kind == "legacy":
+            ICONS[name](c, t, o)
+        else:
+            rect(c, -140, -70, 140, 70, "#FFF2F0", LW, r=12, v=RED)
+            label(c, "MISSING:", 0, -14, 34, RED, align="center", skew=0)
+            label(c, name, 0, 38, fit_size(name, 34, 252), INK, align="center", skew=0)
+    finally:
+        c.restore()

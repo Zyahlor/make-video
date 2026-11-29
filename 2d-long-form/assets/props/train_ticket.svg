@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 300">
+  <g transform="rotate(-12 150 150)">
+    <!-- Ticket silhouette with semicircular side notches -->
+    <path d="M 30 88 L 270 88 L 270 132 A 18 18 0 0 0 270 168 L 270 212 L 30 212 L 30 168 A 18 18 0 0 0 30 132 Z" fill="#F6E6BD"/>
+    <!-- Hard bottom cel shadow -->
+    <path d="M 30 186 L 270 186 L 270 212 L 30 212 Z" fill="#DFC994"/>
+    <!-- Top terracotta header band -->
+    <path d="M 30 88 L 270 88 L 270 116 L 30 116 Z" fill="#C8463E"/>
+    <path d="M 200 88 L 270 88 L 270 116 L 200 116 Z" fill="#A1342D"/>
+
+    <!-- Crisp highlight line -->
+    <line x1="46" y1="128" x2="176" y2="128" stroke="#FFFFFF" stroke-width="5" stroke-linecap="round" opacity="0.8"/>
+
+    <!-- Perforated stub divider -->
+    <line x1="198" y1="92" x2="198" y2="208" stroke="#18161B" stroke-width="5" stroke-dasharray="10 10" stroke-linecap="round"/>
+
+    <!-- Stylized train emblem on main ticket -->
+    <rect x="64" y="138" width="54" height="36" rx="8" fill="#3B6FA6" stroke="#18161B" stroke-width="5"/>
+    <rect x="74" y="146" width="34" height="14" rx="3" fill="#BFE3F2" stroke="#18161B" stroke-width="3.5"/>
+    <circle cx="76" cy="176" r="6" fill="#2A2A34" stroke="#18161B" stroke-width="3.5"/>
+    <circle cx="106" cy="176" r="6" fill="#2A2A34" stroke="#18161B" stroke-width="3.5"/>
+
+    <!-- Route & seat lines -->
+    <line x1="132" y1="146" x2="180" y2="146" stroke="#18161B" stroke-width="6" stroke-linecap="round"/>
+    <line x1="132" y1="164" x2="172" y2="164" stroke="#8A795A" stroke-width="5" stroke-linecap="round"/>
+    <line x1="132" y1="180" x2="164" y2="180" stroke="#8A795A" stroke-width="5" stroke-linecap="round"/>
+
+    <!-- Barcode stripes on stub -->
+    <line x1="216" y1="132" x2="216" y2="192" stroke="#18161B" stroke-width="5"/>
+    <line x1="227" y1="132" x2="227" y2="192" stroke="#18161B" stroke-width="3"/>
+    <line x1="236" y1="132" x2="236" y2="192" stroke="#18161B" stroke-width="6"/>
+    <line x1="248" y1="132" x2="248" y2="192" stroke="#18161B" stroke-width="3.5"/>
+
+    <!-- Header separator & outer ink stroke -->
+    <line x1="30" y1="116" x2="270" y2="116" stroke="#18161B" stroke-width="5"/>
+    <path d="M 30 88 L 270 88 L 270 132 A 18 18 0 0 0 270 168 L 270 212 L 30 212 L 30 168 A 18 18 0 0 0 30 132 Z" fill="none" stroke="#18161B" stroke-width="6" stroke-linejoin="round"/>
+  </g>
+</svg>

@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 300">
+  <!-- Rising steam wisps -->
+  <path d="M 96 92 C 84 74, 108 58, 96 42" fill="none" stroke="#CFC5B0" stroke-width="6" stroke-linecap="round"/>
+  <path d="M 142 84 C 130 66, 154 50, 142 32" fill="none" stroke="#CFC5B0" stroke-width="6" stroke-linecap="round"/>
+
+  <!-- Chopsticks resting diagonally across bowl -->
+  <line x1="158" y1="142" x2="262" y2="42" stroke="#18161B" stroke-width="14" stroke-linecap="round"/>
+  <line x1="158" y1="142" x2="262" y2="42" stroke="#C98A4B" stroke-width="6" stroke-linecap="round"/>
+  <line x1="176" y1="146" x2="274" y2="70" stroke="#18161B" stroke-width="14" stroke-linecap="round"/>
+  <line x1="176" y1="146" x2="274" y2="70" stroke="#C98A4B" stroke-width="6" stroke-linecap="round"/>
+
+  <!-- Broth & noodles dome peeking above rim -->
+  <ellipse cx="150" cy="144" rx="108" ry="30" fill="#D99B42" stroke="#18161B" stroke-width="6"/>
+  <!-- Wavy golden noodle strands -->
+  <path d="M 74 140 C 86 120, 108 122, 122 138 C 136 120, 162 120, 178 138 C 192 122, 214 124, 224 140" fill="none" stroke="#F8E18E" stroke-width="10" stroke-linecap="round"/>
+  <path d="M 74 140 C 86 120, 108 122, 122 138 C 136 120, 162 120, 178 138 C 192 122, 214 124, 224 140" fill="none" stroke="#18161B" stroke-width="4" stroke-linecap="round"/>
+  <!-- Soft-boiled egg half & scallions -->
+  <ellipse cx="110" cy="134" rx="22" ry="15" fill="#FFFDF6" stroke="#18161B" stroke-width="5"/>
+  <circle cx="112" cy="134" r="8" fill="#F2A53A"/>
+  <ellipse cx="182" cy="138" rx="14" ry="8" fill="#4E9E58" stroke="#18161B" stroke-width="4"/>
+  <ellipse cx="156" cy="144" rx="10" ry="6" fill="#63B86A" stroke="#18161B" stroke-width="3.5"/>
+
+  <!-- Ceramic bowl foot -->
+  <rect x="104" y="236" width="92" height="24" rx="6" fill="#C43B3F" stroke="#18161B" stroke-width="6"/>
+
+  <!-- Ceramic bowl body -->
+  <path d="M 38 144 C 40 218, 90 246, 150 246 C 210 246, 260 218, 262 144 Z" fill="#D94549"/>
+  <!-- Hard right cel shadow -->
+  <path d="M 192 144 L 262 144 C 260 218, 210 246, 150 246 C 178 238, 198 206, 192 144 Z" fill="#AD2E32"/>
+  <!-- Cream decorative stripe -->
+  <path d="M 46 172 L 254 172 L 246 194 L 54 194 Z" fill="#F7EED7"/>
+  <path d="M 190 172 L 254 172 L 246 194 L 184 194 Z" fill="#DFD2B2"/>
+  <!-- Crisp left highlight -->
+  <path d="M 64 164 C 66 192, 78 214, 96 226" fill="none" stroke="#FFFFFF" stroke-width="7" stroke-linecap="round" opacity="0.75"/>
+  <!-- Bowl outline -->
+  <path d="M 38 144 C 40 218, 90 246, 150 246 C 210 246, 260 218, 262 144 Z" fill="none" stroke="#18161B" stroke-width="6" stroke-linejoin="round"/>
+  <line x1="46" y1="172" x2="254" y2="172" stroke="#18161B" stroke-width="4.5"/>
+  <line x1="54" y1="194" x2="246" y2="194" stroke="#18161B" stroke-width="4.5"/>
+</svg>

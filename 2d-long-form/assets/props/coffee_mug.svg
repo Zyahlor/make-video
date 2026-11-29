@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 300">
+  <!-- Rising steam wisps -->
+  <path d="M 106 66 C 94 50, 118 36, 106 20" fill="none" stroke="#CFC5B0" stroke-width="6" stroke-linecap="round"/>
+  <path d="M 140 60 C 128 42, 152 28, 140 12" fill="none" stroke="#CFC5B0" stroke-width="6" stroke-linecap="round"/>
+  <path d="M 174 66 C 162 50, 186 36, 174 20" fill="none" stroke="#CFC5B0" stroke-width="6" stroke-linecap="round"/>
+
+  <!-- Ceramic D-handle -->
+  <path d="M 206 112 C 266 108, 268 206, 202 204" fill="none" stroke="#18161B" stroke-width="26" stroke-linecap="round"/>
+  <path d="M 206 112 C 266 108, 268 206, 202 204" fill="none" stroke="#F4EFE2" stroke-width="14" stroke-linecap="round"/>
+  <path d="M 244 166 C 240 192, 224 204, 204 204" fill="none" stroke="#D8CEB8" stroke-width="7" stroke-linecap="round"/>
+
+  <!-- Mug body -->
+  <path d="M 66 96 L 210 96 L 204 236 C 202 260, 174 268, 138 268 C 102 268, 74 260, 72 236 Z" fill="#F4EFE2" stroke="none"/>
+  <!-- Hard right cel shadow -->
+  <path d="M 164 96 L 210 96 L 204 236 C 202 256, 182 264, 158 266 L 164 96 Z" fill="#D8CEB8" stroke="none"/>
+  <!-- Decorative terracotta band -->
+  <path d="M 69 170 L 207 170 L 205 202 L 71 202 Z" fill="#C95A42" stroke="none"/>
+  <path d="M 162 170 L 207 170 L 205 202 L 160 202 Z" fill="#A1412E" stroke="none"/>
+  <!-- Crisp vertical specular highlight -->
+  <rect x="86" y="126" width="12" height="106" rx="6" fill="#FFFFFF" opacity="0.9"/>
+  <!-- Mug body outline -->
+  <path d="M 66 96 L 210 96 L 204 236 C 202 260, 174 268, 138 268 C 102 268, 74 260, 72 236 Z" fill="none" stroke="#18161B" stroke-width="6" stroke-linejoin="round"/>
+  <line x1="69" y1="170" x2="207" y2="170" stroke="#18161B" stroke-width="5"/>
+  <line x1="71" y1="202" x2="205" y2="202" stroke="#18161B" stroke-width="5"/>
+
+  <!-- Rim & dark coffee fill -->
+  <ellipse cx="138" cy="96" rx="72" ry="22" fill="#D8CEB8" stroke="#18161B" stroke-width="6"/>
+  <ellipse cx="138" cy="101" rx="61" ry="15" fill="#4A2A18" stroke="#18161B" stroke-width="4"/>
+  <!-- Crema highlight arc -->
+  <path d="M 96 98 A 46 10 0 0 1 154 93" fill="none" stroke="#8C593A" stroke-width="4.5" stroke-linecap="round"/>
+</svg>

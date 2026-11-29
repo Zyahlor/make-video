@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 300">
+  <!-- Handle & frame -->
+  <path d="M 32 68 L 68 68 L 96 206 L 236 206" fill="none" stroke="#18161B" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M 32 68 L 68 68 L 96 206 L 236 206" fill="none" stroke="#B6C0CC" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- Red push grip -->
+  <rect x="20" y="58" width="42" height="18" rx="9" fill="#D44348" stroke="#18161B" stroke-width="6"/>
+
+  <!-- Wire basket body -->
+  <polygon points="74,94 264,104 240,182 92,182" fill="#DCE4EC"/>
+  <!-- Hard bottom cel shadow -->
+  <polygon points="88,154 248,154 240,182 92,182" fill="#B2BECA"/>
+  <!-- Highlight strip near top -->
+  <line x1="88" y1="106" x2="246" y2="114" stroke="#FFFFFF" stroke-width="5" stroke-linecap="round" opacity="0.85"/>
+  <!-- Basket grid lines -->
+  <line x1="82" y1="138" x2="252" y2="142" stroke="#18161B" stroke-width="5" stroke-linecap="round"/>
+  <line x1="120" y1="97" x2="128" y2="182" stroke="#18161B" stroke-width="5" stroke-linecap="round"/>
+  <line x1="164" y1="99" x2="164" y2="182" stroke="#18161B" stroke-width="5" stroke-linecap="round"/>
+  <line x1="208" y1="101" x2="200" y2="182" stroke="#18161B" stroke-width="5" stroke-linecap="round"/>
+  <!-- Basket outline -->
+  <polygon points="74,94 264,104 240,182 92,182" fill="none" stroke="#18161B" stroke-width="6" stroke-linejoin="round"/>
+
+  <!-- Support strut from front basket to lower bar -->
+  <line x1="230" y1="182" x2="220" y2="206" stroke="#18161B" stroke-width="6" stroke-linecap="round"/>
+
+  <!-- Front & rear caster wheels -->
+  <g>
+    <circle cx="114" cy="236" r="24" fill="#2B2C36" stroke="#18161B" stroke-width="6"/>
+    <circle cx="114" cy="236" r="10" fill="#D5DCE4" stroke="#18161B" stroke-width="4.5"/>
+    <circle cx="114" cy="236" r="3.5" fill="#18161B"/>
+    <line x1="114" y1="206" x2="114" y2="214" stroke="#18161B" stroke-width="6"/>
+  </g>
+  <g>
+    <circle cx="220" cy="236" r="24" fill="#2B2C36" stroke="#18161B" stroke-width="6"/>
+    <circle cx="220" cy="236" r="10" fill="#D5DCE4" stroke="#18161B" stroke-width="4.5"/>
+    <circle cx="220" cy="236" r="3.5" fill="#18161B"/>
+    <line x1="220" y1="206" x2="220" y2="214" stroke="#18161B" stroke-width="6"/>
+  </g>
+</svg>

@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 300">
+  <!-- Ferrule tip & shaft -->
+  <line x1="150" y1="26" x2="150" y2="244" stroke="#18161B" stroke-width="10" stroke-linecap="round"/>
+  <line x1="150" y1="26" x2="150" y2="244" stroke="#9AA3B0" stroke-width="4" stroke-linecap="round"/>
+
+  <!-- Wooden J-handle -->
+  <path d="M 150 226 L 150 250 C 150 272, 114 274, 114 250" fill="none" stroke="#18161B" stroke-width="18" stroke-linecap="round"/>
+  <path d="M 150 226 L 150 250 C 150 272, 114 274, 114 250" fill="none" stroke="#9A5D36" stroke-width="8" stroke-linecap="round"/>
+
+  <!-- Umbrella canopy -->
+  <path d="M 32 152 C 38 78, 92 48, 150 48 C 208 48, 262 78, 268 152 C 246 138, 218 138, 198 152 C 176 138, 124 138, 102 152 C 82 138, 54 138, 32 152 Z" fill="#3B6FA6"/>
+  <!-- Right panel cel shadow -->
+  <path d="M 150 48 C 208 48, 262 78, 268 152 C 246 138, 218 138, 198 152 C 194 94, 174 56, 150 48 Z" fill="#2A5380"/>
+  <!-- Crisp specular highlight on left dome -->
+  <path d="M 62 118 C 72 88, 96 68, 122 62" fill="none" stroke="#8AC2F0" stroke-width="7" stroke-linecap="round" opacity="0.9"/>
+
+  <!-- Inner rib curves -->
+  <path d="M 150 48 C 122 66, 106 104, 102 152" fill="none" stroke="#18161B" stroke-width="5" stroke-linecap="round"/>
+  <path d="M 150 48 C 178 66, 194 104, 198 152" fill="none" stroke="#18161B" stroke-width="5" stroke-linecap="round"/>
+
+  <!-- Canopy outline -->
+  <path d="M 32 152 C 38 78, 92 48, 150 48 C 208 48, 262 78, 268 152 C 246 138, 218 138, 198 152 C 176 138, 124 138, 102 152 C 82 138, 54 138, 32 152 Z" fill="none" stroke="#18161B" stroke-width="6" stroke-linejoin="round"/>
+</svg>

@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 300">
+  <!-- Ribbed child-safe cap -->
+  <rect x="92" y="34" width="116" height="44" rx="10" fill="#F4EFE2"/>
+  <rect x="172" y="34" width="36" height="44" rx="8" fill="#D9D0BA"/>
+  <line x1="112" y1="42" x2="112" y2="70" stroke="#18161B" stroke-width="4" stroke-linecap="round"/>
+  <line x1="132" y1="42" x2="132" y2="70" stroke="#18161B" stroke-width="4" stroke-linecap="round"/>
+  <line x1="152" y1="42" x2="152" y2="70" stroke="#18161B" stroke-width="4" stroke-linecap="round"/>
+  <line x1="172" y1="42" x2="172" y2="70" stroke="#18161B" stroke-width="4" stroke-linecap="round"/>
+  <rect x="92" y="34" width="116" height="44" rx="10" fill="none" stroke="#18161B" stroke-width="6"/>
+
+  <!-- Bottle neck -->
+  <rect x="106" y="78" width="88" height="22" fill="#D4742E"/>
+  <rect x="166" y="78" width="28" height="22" fill="#A9571D"/>
+  <rect x="106" y="78" width="88" height="22" fill="none" stroke="#18161B" stroke-width="6"/>
+
+  <!-- Amber pharmacy bottle body -->
+  <rect x="74" y="100" width="152" height="166" rx="22" fill="#DC7B32"/>
+  <!-- Hard right cel shadow -->
+  <path d="M 184 100 L 204 100 C 216 100, 226 110, 226 122 L 226 244 C 226 256, 216 266, 204 266 L 184 266 Z" fill="#AD5B1E"/>
+  <!-- Crisp glass specular highlight -->
+  <rect x="90" y="116" width="12" height="132" rx="6" fill="#F8C27A" opacity="0.85"/>
+  <!-- Bottle outline -->
+  <rect x="74" y="100" width="152" height="166" rx="22" fill="none" stroke="#18161B" stroke-width="6"/>
+
+  <!-- Prescription paper label -->
+  <rect x="82" y="132" width="136" height="104" rx="6" fill="#FAF7EE"/>
+  <rect x="184" y="132" width="34" height="104" fill="#E3DCCA"/>
+  <rect x="82" y="132" width="136" height="104" rx="6" fill="none" stroke="#18161B" stroke-width="5.5"/>
+
+  <!-- Medical cross & label lines -->
+  <rect x="102" y="160" width="38" height="14" rx="2" fill="#C8242C"/>
+  <rect x="114" y="148" width="14" height="38" rx="2" fill="#C8242C"/>
+  <line x1="154" y1="158" x2="202" y2="158" stroke="#18161B" stroke-width="5.5" stroke-linecap="round"/>
+  <line x1="154" y1="176" x2="196" y2="176" stroke="#8C8375" stroke-width="5" stroke-linecap="round"/>
+  <line x1="100" y1="204" x2="200" y2="204" stroke="#8C8375" stroke-width="5" stroke-linecap="round"/>
+  <line x1="100" y1="220" x2="174" y2="220" stroke="#8C8375" stroke-width="5" stroke-linecap="round"/>
+</svg>
