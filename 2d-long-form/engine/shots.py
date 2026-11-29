@@ -8,7 +8,7 @@ from .props import DOCS, draw_prop, sleeve, bills, arrow
 from .fx import poplabel, stamp, tag, lower_third, typed, ring, bubble, number_badge
 from .templates import allow_poplabels
 from .interactions import anchor_xy, prepare_interactions, draw_interactions
-from .layers import BEHIND_SEATS, build_scene_layers, composite_world, draw_set_flat
+from .layers import BEHIND_SEATS, build_scene_layers, composite_world, draw_set_flat, is_behind_seat
 
 PADX, PADY = 420, 260
 LABEL_SLOTS = [(330, -5), (560, 4), (780, -3), (200, 5)]
@@ -64,7 +64,7 @@ class Actor:
         self.cur_posture = self.base["posture"]
         self.cur_x = self.x
         self.seat = d.get("seat")
-        self.layer = d.get("layer") or ("behind" if self.seat in BEHIND_SEATS else "mid")
+        self.layer = d.get("layer") or ("behind" if is_behind_seat(self.seat) else "mid")
         self.beats = sorted([dict(b, t=shot.cue(b.get("at"))) for b in shot.spec.get("beats", []) if b.get("who", d["id"]) == d["id"]]
                             + [dict(b, t=shot.cue(b.get("at"))) for b in d.get("beats", [])], key=lambda b: b["t"])
         talk_spec = d.get("talk", shot.spec.get("talk") if shot.spec.get("who") == d["id"] else None)

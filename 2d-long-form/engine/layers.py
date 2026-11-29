@@ -9,7 +9,23 @@ import skia
 from .interactions import draw_interactions
 from .kit import C, H, LINEAR, W, np_image, np_surface
 
-BEHIND_SEATS = frozenset(("counter_back", "barista", "desk_back", "table_back", "booth_back"))
+BEHIND_SEATS = frozenset((
+    "counter_back",
+    "barista",
+    "desk_back",
+    "table_back",
+    "booth_back",
+    "bench_back",
+    "sofa_back",
+    "bed_back",
+    "stall_left_back",
+    "stall_right_back",
+))
+
+
+def is_behind_seat(seat: str | None) -> bool:
+    """Return True if ``seat`` places an actor behind a foreground furniture occluder."""
+    return bool(seat and (seat in BEHIND_SEATS or seat.endswith("_back")))
 
 
 @dataclass

@@ -112,12 +112,18 @@ class SceneLayerTests(unittest.TestCase):
         self.assertIs(sh.bg, sh.layers.mid)
 
     def test_behind_seats_default_layer_and_explicit_override(self):
-        from engine.layers import BEHIND_SEATS, actor_sort_y
+        from engine.layers import BEHIND_SEATS, actor_sort_y, is_behind_seat
 
-        self.assertEqual(
-            BEHIND_SEATS,
-            frozenset(("counter_back", "barista", "desk_back", "table_back", "booth_back")),
+        self.assertTrue(
+            frozenset((
+                "counter_back", "barista", "desk_back", "table_back", "booth_back",
+                "bench_back", "sofa_back", "bed_back", "stall_left_back", "stall_right_back",
+            )).issubset(BEHIND_SEATS)
         )
+        self.assertTrue(is_behind_seat("barista"))
+        self.assertTrue(is_behind_seat("custom_podium_back"))
+        self.assertFalse(is_behind_seat(None))
+        self.assertFalse(is_behind_seat("sofa"))
         shot = self._build_shot({
             "kind": "wide",
             "set": "void",
@@ -443,6 +449,39 @@ class MultiPlaneSetTests(unittest.TestCase):
         # Verify the counter front face at (1400, 860) occludes the red barista torso behind it
         r, g, b = _rgb_at(fr.buf, 1400, 860)
         self.assertLess(r - g, 55, f"Expected wooden cafe counter over red barista torso at (1400, 860), got {(r, g, b)}")
+
+    def test_all_new_back_seats_resolve_behind_their_set_occluders(self):
+        from engine.layers import actor_sort_y
+
+        cases = [
+            ("workshop", "bench_back"),
+            ("home", "sofa_back"),
+            ("hospital", "bed_back"),
+            ("market", "stall_left_back"),
+            ("market", "stall_right_back"),
+        ]
+        for setname, seat_key in cases:
+            shot = self._build_shot({
+                "kind": "wide",
+                "set": setname,
+                "time": "day",
+                "cam": "static",
+                "s": [0],
+                "chars": [{"id": "barista", "seat": seat_key, "pose": "idle"}],
+            })
+            actor = shot.actors[0]
+            self.assertEqual(
+                actor.layer,
+                "behind",
+                f"Expected seat='{seat_key}' on '{setname}' to default to layer='behind', got {actor.layer!r}",
+            )
+            self.assertGreater(len(shot.layers.occluders), 0, f"Set '{setname}' must have occluders")
+            occ_z = shot.layers.occluders[0][0]
+            self.assertLess(
+                actor_sort_y(actor),
+                occ_z,
+                f"Expected actor_sort_y({actor_sort_y(actor)}) < occluder_z({occ_z}) for seat='{seat_key}' on '{setname}'",
+            )
 
 
 if __name__ == "__main__":
