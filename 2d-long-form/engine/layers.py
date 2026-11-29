@@ -156,6 +156,8 @@ def composite_world(
     cam_dx: float = 0.0,
     cam_dy: float = 0.0,
     extra_items: list[tuple[float, int, Callable]] | None = None,
+    actor_time_fn: Callable[[object], float] | None = None,
+    prop_time: float | None = None,
 ) -> None:
     """Composite far, mid, Z-sorted actors/extras/occluders, props, interactions, and fg."""
     from .shots import PADX, PADY
@@ -170,7 +172,8 @@ def composite_world(
         shot.draw_bg(c)
 
     items: list[tuple[float, int, Callable[[], None]]] = [
-        (actor_sort_y(a), 1, (lambda a_=a: a_.draw(c, t))) for a in shot.actors
+        (actor_sort_y(a), 1, (lambda a_=a, at_=(actor_time_fn(a) if actor_time_fn else t): a_.draw(c, at_)))
+        for a in shot.actors
     ]
     if extra_items:
         items.extend(extra_items)
@@ -183,8 +186,9 @@ def composite_world(
     for _, _, draw_fn in sorted(items, key=lambda it: (it[0], it[1])):
         draw_fn()
 
-    shot.world_props(c, t)
-    draw_interactions(c, shot, t)
+    pt = t if prop_time is None else prop_time
+    shot.world_props(c, pt)
+    draw_interactions(c, shot, pt)
 
     if layers is not None and layers.fg is not None:
         c.drawImage(layers.fg, -padx - cam_dx * 0.12, -pady - cam_dy * 0.06, LINEAR)

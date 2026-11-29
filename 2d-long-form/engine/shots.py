@@ -10,6 +10,7 @@ from .templates import allow_poplabels
 from .interactions import anchor_xy, prepare_interactions, draw_interactions
 from .layers import build_scene_layers, composite_world, draw_set_flat, is_behind_seat
 from .camera import solve_actor_layout, apply_angle_offset
+from .modifiers import draw_weather, effective_time, resolve_modifiers, slide_offset, tilt_camera_adjust
 
 PADX, PADY = 420, 260
 LABEL_SLOTS = [(330, -5), (560, 4), (780, -3), (200, 5)]
@@ -204,6 +205,12 @@ class Shot:
         self.time = self.spec.get("time", "night"); self.night = self.time == "night"; self.dark_ok = True
         self.setname = self.spec.get("set"); self.info = None; self.bg = None; self.mask = None
         self.layers = None; self._cam_offset = (0.0, 0.0)
+        self.mod = resolve_modifiers(tl.story, self.spec)
+        tfx = self.mod.get("time_fx")
+        if isinstance(tfx, dict) and "at" in tfx and tfx.get("freeze_t") is None:
+            tfx_copy = dict(tfx)
+            tfx_copy["freeze_t"] = self.cue(tfx["at"], 0.25)
+            self.mod = dict(self.mod, time_fx=tfx_copy)
         self.actors = []; self.cam = self.spec.get("cam", {}); self.shakes = []; self.events = []
         self.labels = []
         for i, L in enumerate(self.spec.get("labels", [])):
@@ -261,7 +268,12 @@ class Shot:
 
     # --- per-frame layers
     def world(self, c, t):
-        composite_world(c, self, t, self._cam_offset[0], self._cam_offset[1])
+        composite_world(
+            c, self, t, self._cam_offset[0], self._cam_offset[1],
+            actor_time_fn=lambda a: effective_time(self.mod, t, self.t0, a.d["id"]),
+            prop_time=effective_time(self.mod, t, self.t0, "prop"),
+        )
+        draw_weather(c, self.mod, effective_time(self.mod, t, self.t0, "weather"), seed=self.sh["k"] + 1)
 
     def world_props(self, c, t):
         for p in self.spec.get("props", []):
@@ -273,8 +285,12 @@ class Shot:
                     px, py = ax + p.get("dx", 0), ay - 105 * sc + p.get("dy", 0)
                 else:
                     px, py = p.get("x", 1500), p.get("y", 760)
+                if not p.get("pinned"):
+                    sdx, sdy = slide_offset(self.mod, t, max(self.t0, tt))
+                    px += sdx
+                    py += sdy
                 draw_prop(c, p["icon"], px, py, sc, t, rot=p.get("rot", 0), project_dir=self.tl.project_dir,
-                          **{k: v for k, v in p.items() if k not in ("icon", "x", "y", "s", "at", "rot", "on", "dx", "dy", "project_dir")})
+                          **{k: v for k, v in p.items() if k not in ("icon", "x", "y", "s", "at", "rot", "on", "dx", "dy", "pinned", "project_dir")})
 
     def label_max_w(self, x): return max(400, min(1500, 2 * min(x, W - x) - 140))
 
@@ -366,6 +382,11 @@ class Shot:
         cam = {"preset": self.cam} if isinstance(self.cam, str) else dict(self.cam or {})
         preset = cam.get("preset")
         angle = self.spec.get("angle", cam.get("angle", "eye"))
+
+        def _finish_cam(z_, fx_, fy_, rot_):
+            z_, rot_ = tilt_camera_adjust(self.mod, u, z_, rot_, PADX, PADY)
+            return apply_angle_offset(angle, z_, fx_, fy_, rot_, PADX, PADY)
+
         # 1. Explicit multi-keyframe camera path: cam: {keys: [{at, z, x, y, rot}, ...]}
         if "keys" in cam and len(cam["keys"]) >= 2:
             ks = sorted([(self.cue(k.get("at"), 0.0) if not isinstance(k.get("at"), (int, float)) or k.get("at", 0) > 1.0
@@ -385,13 +406,13 @@ class Shot:
                         fy = lerp(ka.get("y", 545.0), kb.get("y", 545.0), ku)
                         rot = lerp(ka.get("rot", 0.0), kb.get("rot", 0.0), ku)
                         break
-            return apply_angle_offset(angle, z, fx, fy, rot, PADX, PADY)
+            return _finish_cam(z, fx, fy, rot)
 
         # 2. Presets or default/custom zoom + focus
         ax, ay = self._primary_focus()
         e = ease(u)
         if preset == "static":
-            return apply_angle_offset(angle, 1.0, 960.0, 545.0, 0.0, PADX, PADY)
+            return _finish_cam(1.0, 960.0, 545.0, 0.0)
         elif preset == "push_in":
             z0, z1 = cam.get("zoom", [1.0, 1.24])
             f0, f1 = [960.0, 545.0], [lerp(960.0, ax, 0.65), lerp(545.0, ay, 0.65)]
@@ -420,10 +441,10 @@ class Shot:
             a = self.actor(cam.get("follow")) if isinstance(cam.get("follow"), str) else (self.actors[0] if self.actors else None)
             z0, z1 = cam.get("zoom", [1.15, 1.20])
             z = lerp(z0, z1, e)
-            px = a.pos_x(t)[0] if a else 960.0
+            px = a.pos_x(effective_time(self.mod, t, self.t0, a.d["id"]))[0] if a else 960.0
             py = max(430.0, min(600.0, a.y - 270 * a.s)) if a else 545.0
             rot = cam.get("rot", 0.0) * (e - .5)
-            return apply_angle_offset(angle, z, px, py, rot, PADX, PADY)
+            return _finish_cam(z, px, py, rot)
         else:
             z0, z1 = cam.get("zoom", [1.0, self.default_zoom()])
             f = cam.get("focus")
@@ -455,7 +476,7 @@ class Shot:
             fx += 3.0 * hh * math.sin(t * 0.9 + ph_)
             fy += 2.0 * hh * math.cos(t * 0.7 + ph_ * 1.3)
 
-        return apply_angle_offset(angle, z, fx, fy, rot, PADX, PADY)
+        return _finish_cam(z, fx, fy, rot)
 
     def default_zoom(self): return 1.07
     def default_focus(self): return [960.0, 545.0], [960.0, 545.0]
@@ -557,8 +578,15 @@ class Wide(Shot):
         )
 
     def world(self, c, t):
-        extra = [(float(p["y"]), 0, (lambda p_=p: self._draw_ped(c, p_, t))) for p in self.pedestrians] if self.pedestrians else None
-        composite_world(c, self, t, self._cam_offset[0], self._cam_offset[1], extra_items=extra)
+        ped_t = effective_time(self.mod, t, self.t0, "pedestrian")
+        extra = [(float(p["y"]), 0, (lambda p_=p: self._draw_ped(c, p_, ped_t))) for p in self.pedestrians] if self.pedestrians else None
+        composite_world(
+            c, self, t, self._cam_offset[0], self._cam_offset[1],
+            extra_items=extra,
+            actor_time_fn=lambda a: effective_time(self.mod, t, self.t0, a.d["id"]),
+            prop_time=effective_time(self.mod, t, self.t0, "prop"),
+        )
+        draw_weather(c, self.mod, effective_time(self.mod, t, self.t0, "weather"), seed=self.sh["k"] + 1)
 
     def default_zoom(self): return 1.13
 
@@ -688,13 +716,15 @@ class OTS(Shot):
     def world(self, c, t):
         self.draw_bg(c)
         for a in self.actors:
-            a.draw(c, t)
-        self.world_props(c, t)
-        draw_interactions(c, self, t)
+            a.draw(c, effective_time(self.mod, t, self.t0, a.d["id"]))
+        pt = effective_time(self.mod, t, self.t0, "prop")
+        self.world_props(c, pt)
+        draw_interactions(c, self, pt)
         fx_ = 1540 if self.side == "left" else 380
         fy_ = 1520
-        fore_bob = 3.5 + 3.0 * math.sin(t * 2.1 + self.fore_ph)
-        fore_tilt = 1.4 * math.sin(t * 1.5 + self.fore_ph)
+        fore_t = effective_time(self.mod, t, self.t0, self.fore_who)
+        fore_bob = 3.5 + 3.0 * math.sin(fore_t * 2.1 + self.fore_ph)
+        fore_tilt = 1.4 * math.sin(fore_t * 1.5 + self.fore_ph)
         fore_arms = POSES.get(self.fore_pose, POSES["idle"])
         inner_dir = -1 if self.side == "left" else 1
         c.saveLayer(skia.Rect(fx_ - 620, -PADY, fx_ + 620, H + PADY), None)
@@ -702,7 +732,7 @@ class OTS(Shot):
             c, fx_, fy_, 2.25, self.fore_look,
             face=0.55 * inner_dir, arms=fore_arms, tilt=fore_tilt, bob=fore_bob,
             light=inner_dir, rim='#FFE6B0' if self.night else '#FFF0D0',
-            view='back', t=t,
+            view='back', t=fore_t,
         )
         c.drawPaint(fp((12, 16, 26), 90, blend=skia.BlendMode.kSrcATop))
         rx_ = fx_ + inner_dir * 210
@@ -712,6 +742,7 @@ class OTS(Shot):
                blend=skia.BlendMode.kSrcATop),
         )
         c.restore()
+        draw_weather(c, self.mod, effective_time(self.mod, t, self.t0, "weather"), seed=self.sh["k"] + 1)
 
     def default_zoom(self): return 1.10
 

@@ -161,12 +161,13 @@ def seg_hash(tl, i, whips):
     s = tl.shots[i]; prev = whips[i - 1] if i else False
     h = json.dumps([s["spec"], s["f0"], s["f1"], whips[i], prev, VERSION, _G["env"].key,
                     _G["story"].get("cast", {}), _G["story"].get("template", ""),
+                    _G["story"].get("modifiers"),
                     _G.get("custom_digest", ""), _G.get("assets_digest", "")],
                    sort_keys=True, default=str)
     return hashlib.md5(h.encode()).hexdigest()[:12]
 
 
-VERSION = "rm9-cinema-shots"
+VERSION = "rm10-modifiers"
 SEGS = "segs" if RES == 1080 else f"segs{RES}"
 
 
