@@ -1,7 +1,7 @@
 import math
 import unittest
 
-from engine import kit, shots
+from engine import kit, render, shots
 from engine.timeline import Timeline
 
 
@@ -181,6 +181,133 @@ class CameraSolverTests(unittest.TestCase):
         zf, _, fyf, _ = follow_shot.camera(0.5)
         self.assertGreaterEqual(zf, 1.12)
         self.assertGreater(fyf, 545.0)
+
+
+class OTSAndPOVShotTests(unittest.TestCase):
+    _CAST = {
+        "lan": {"skin": "fair", "outfit": "sweater", "color": "#3F6A8A", "hair": "bun"},
+        "minh": {"skin": "tan", "outfit": "suit", "color": "#C76D52", "hair": "short"},
+    }
+
+    def _build_shot(self, spec, cast=None):
+        story = _mini_story([spec], cast=cast or self._CAST)
+        tl = Timeline(story, _mini_timing(1, 3.0))
+        built_cast = {k: kit.make_look(v) for k, v in story["cast"].items()}
+        return shots.build(tl.shots[0], tl, built_cast, _DummyEnv())
+
+    def test_ots_validates_distinct_valid_cast_ids(self):
+        invalid_specs = [
+            {"kind": "ots", "set": "cafe", "s": [0], "who": "lan", "fore_who": "lan"},
+            {"kind": "ots", "set": "cafe", "s": [0], "who": "lan"},
+            {"kind": "ots", "set": "cafe", "s": [0], "fore_who": "minh"},
+            {"kind": "ots", "set": "cafe", "s": [0], "who": "lan", "fore_who": "ghost"},
+            {"kind": "ots", "set": "cafe", "s": [0], "who": "ghost", "fore_who": "minh"},
+        ]
+        for bad in invalid_specs:
+            with self.subTest(spec=bad):
+                with self.assertRaises(SystemExit) as ctx:
+                    self._build_shot(bad)
+                self.assertIn("ots requires distinct valid 'who' and 'fore_who' in cast", str(ctx.exception))
+
+        rendered = {}
+        for side, expected_x, expected_face in (("left", 640, 0.58), ("right", 1280, -0.58)):
+            shot = self._build_shot({
+                "kind": "ots",
+                "set": "cafe",
+                "time": "night",
+                "s": [0],
+                "who": "lan",
+                "fore_who": "minh",
+                "side": side,
+                "emotion": "smile",
+                "pose": "explain",
+                "fore_pose": "idle",
+            })
+            self.assertEqual(shot.kind, "ots")
+            self.assertAlmostEqual(shot.vig, 0.62, places=3)
+            self.assertAlmostEqual(shot.default_zoom(), 1.10, places=3)
+            self.assertEqual(shot.layers.occluders, [])
+            self.assertIsNone(shot.layers.far)
+            self.assertIsNone(shot.layers.fg)
+            self.assertEqual(len(shot.actors), 1)
+            self.assertEqual(shot.actors[0].x, expected_x)
+            self.assertEqual(shot.actors[0].y, 1230)
+            self.assertAlmostEqual(shot.actors[0].s, 1.52, places=3)
+            self.assertAlmostEqual(shot.actors[0].face, expected_face, places=3)
+
+            fr = render.Frame()
+            render.draw_frame(shot, fr, shot.f0 + 1, False, False)
+            self.assertGreater(int(fr.buf[..., :3].sum()), 0)
+            rendered[side] = fr.buf[..., :3].copy()
+
+        self.assertGreater(int((rendered["left"] != rendered["right"]).sum()), 0)
+
+    def test_pov_renders_with_and_without_held_prop(self):
+        with self.assertRaises(SystemExit) as ctx:
+            self._build_shot({
+                "kind": "pov",
+                "set": "street",
+                "time": "day",
+                "s": [0],
+                "who": "unknown_actor",
+            })
+        self.assertIn("unknown_actor", str(ctx.exception))
+
+        gaze_shot = self._build_shot({
+            "kind": "pov",
+            "set": "street",
+            "time": "day",
+            "s": [0],
+            "chars": [{"id": "lan"}],
+            "look_at": [1120, 480],
+        })
+        self.assertEqual(gaze_shot.kind, "pov")
+        self.assertAlmostEqual(gaze_shot.vig, 0.56, places=3)
+        self.assertEqual(gaze_shot.hands, "none")
+        self.assertEqual(len(gaze_shot.actors), 1)
+        self.assertAlmostEqual(gaze_shot.actors[0].s, 0.92, places=3)
+        self.assertEqual(gaze_shot.default_focus(), ([960.0, 545.0], [1120.0, 480.0]))
+        fr_gaze = render.Frame()
+        render.draw_frame(gaze_shot, fr_gaze, gaze_shot.f0 + 1, False, False)
+        self.assertGreater(int(fr_gaze.buf[..., :3].sum()), 0)
+
+        prop_shot = self._build_shot({
+            "kind": "pov",
+            "set": "street",
+            "time": "night",
+            "s": [0],
+            "who": "minh",
+            "item": "wristwatch",
+            "item_opts": {"start": "07:05", "rate": 0.0},
+            "hands": "two",
+        })
+        self.assertEqual(prop_shot.hands, "two")
+        self.assertEqual(prop_shot.layers.occluders, [])
+        self.assertIsNone(prop_shot.layers.far)
+        self.assertIsNone(prop_shot.layers.fg)
+        fr_prop = render.Frame()
+        render.draw_frame(prop_shot, fr_prop, prop_shot.f0 + 1, False, False)
+        self.assertGreater(int(fr_prop.buf[..., :3].sum()), 0)
+
+        # Fallback hand look when `who` is omitted and item/hands are active
+        fallback_shot = self._build_shot({
+            "kind": "pov",
+            "set": "cafe",
+            "time": "day",
+            "s": [0],
+            "item": "coffee_mug",
+        })
+        self.assertEqual(fallback_shot.hands, "one")
+        self.assertEqual(fallback_shot.hand["suit"], "#58B89C")
+        self.assertEqual(fallback_shot.layers.occluders, [])
+        fr_fb = render.Frame()
+        render.draw_frame(fallback_shot, fr_fb, fallback_shot.f0 + 1, False, False)
+        self.assertGreater(int(fr_fb.buf[..., :3].sum()), 0)
+
+    def test_load_custom_shots_preserves_ots_and_pov(self):
+        shots.load_custom_shots(None)
+        self.assertIn("ots", shots.KINDS)
+        self.assertIn("pov", shots.KINDS)
 
 
 if __name__ == "__main__":

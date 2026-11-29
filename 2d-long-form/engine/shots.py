@@ -440,7 +440,7 @@ class Shot:
         fy = lerp(f0[1], f1[1], e)
 
         # 3. Dramatic beat punch-in (adds subtle +0.08 push toward actor on intense beats)
-        if cam.get("punch", self.kind in ("wide", "dialogue", "medium", "closeup")):
+        if cam.get("punch", self.kind in ("wide", "dialogue", "medium", "closeup", "ots")):
             for bt, ba in self._dramatic_beats():
                 if t >= bt > self.t0 + 0.15:
                     pu = ease_out(K(t, bt, 0.38))
@@ -449,7 +449,7 @@ class Shot:
                     fy = lerp(fy, max(380.0, ba.y - 310 * ba.s), 0.22 * pu)
 
         # 4. Subtle organic camera drift (X/Y only, zero rotation so 2D verticals stay crisp)
-        hh = cam.get("handheld", 0.6 if self.kind in ("wide", "dialogue", "medium", "closeup", "walk") else 0.0)
+        hh = cam.get("handheld", 0.6 if self.kind in ("wide", "dialogue", "medium", "closeup", "walk", "ots", "pov") else 0.0)
         if hh:
             ph_ = (self.sh["k"] * 1.7)
             fx += 3.0 * hh * math.sin(t * 0.9 + ph_)
@@ -465,14 +465,19 @@ class Shot:
 
 
 # ---------------------------------------------------------------- kinds
+_SET_FLOORS = {
+    "office": 1024, "home": 1030, "street": 1000, "skyline": 1000, "board": 1060,
+    "factory": 1010, "port": 1010, "cafe": 1010, "lab": 1010, "station": 980,
+    "hospital": 1010, "market": 1010, "rooftop": 1010, "void": 1010,
+}
+
+
 class Wide(Shot):
     kind = "wide"
 
     def __init__(self, *a):
         super().__init__(*a); self.setname = self.setname or "office"
-        floor = {"office": 1024, "home": 1030, "street": 1000, "skyline": 1000, "board": 1060,
-                 "factory": 1010, "port": 1010, "cafe": 1010, "lab": 1010, "station": 980,
-                 "hospital": 1010, "market": 1010, "rooftop": 1010, "void": 1010}.get(self.setname, 1010)
+        floor = _SET_FLOORS.get(self.setname, 1010)
         chars = self.spec.get("chars", [])
         prop_x = None
         for pr in self.spec.get("props", []):
@@ -643,6 +648,153 @@ class Closeup(Shot):
 
     def default_rot(self):
         return 0.0
+
+
+class OTS(Shot):
+    """Over-The-Shoulder cinematic shot: focused speaker on third with darkened foreground listener shoulder on opposite edge."""
+    kind = "ots"; vig = 0.62
+
+    def __init__(self, *a):
+        super().__init__(*a); self.setname = self.setname or "office"
+        who = self.spec.get("who")
+        fore_who = self.spec.get("fore_who")
+        if not who or not fore_who or who not in self.cast or fore_who not in self.cast or fore_who == who:
+            raise SystemExit(f"shot {self.sh['k']}: ots requires distinct valid 'who' and 'fore_who' in cast")
+        self.side = "right" if self.spec.get("side", "left") == "right" else "left"
+        self.fore_who = fore_who
+        self.fore_look = self.cast[fore_who]
+        self.fore_pose = self.spec.get("fore_pose", "idle")
+        self.fore_ph = (sum(map(ord, fore_who)) % 17) / 3.0
+        x = 640 if self.side == "left" else 1280
+        face = 0.58 if self.side == "left" else -0.58
+        d = {k: v for k, v in self.spec.items() if k not in ("s", "x", "y", "labels", "props", "stamp", "beats", "fore_who", "fore_pose")}
+        d["id"] = who; d["beats"] = []
+        d.setdefault("talk", self.spec.get("talk")); d.setdefault("x", x)
+        self.actors.append(Actor(self, d, x, 1230, 1.52, d.get("face", face)))
+        self.dark_ok = False
+
+    def build_bg(self, c):
+        blur_begin(c, 6); c.save()
+        c.translate(-260 if self.side == "left" else -160, -120); c.scale(1.22, 1.22)
+        o = dict(self.spec); o.setdefault("time", self.time)
+        info = draw_set_flat(c, SETS[self.setname], o)
+        c.restore(); c.restore()
+        if info.get("ambient"):
+            px = 640 if self.side == "left" else 1280
+            night(c, [('pool', px, 520, 920, .62)], info["ambient"] if self.time != "day" else '#E8E2DA')
+        self.info = dict(info, lights=None, bulbs=[], far_fn=None, occluders=[], fg_fn=None)
+        return self.info
+
+    def world(self, c, t):
+        self.draw_bg(c)
+        for a in self.actors:
+            a.draw(c, t)
+        self.world_props(c, t)
+        draw_interactions(c, self, t)
+        fx_ = 1540 if self.side == "left" else 380
+        fy_ = 1520
+        fore_bob = 3.5 + 3.0 * math.sin(t * 2.1 + self.fore_ph)
+        fore_tilt = 1.4 * math.sin(t * 1.5 + self.fore_ph)
+        fore_arms = POSES.get(self.fore_pose, POSES["idle"])
+        inner_dir = -1 if self.side == "left" else 1
+        c.saveLayer(skia.Rect(fx_ - 620, -PADY, fx_ + 620, H + PADY), None)
+        draw_char(
+            c, fx_, fy_, 2.25, self.fore_look,
+            face=0.55 * inner_dir, arms=fore_arms, tilt=fore_tilt, bob=fore_bob,
+            light=inner_dir, rim='#FFE6B0' if self.night else '#FFF0D0',
+            view='back', t=t,
+        )
+        c.drawPaint(fp((12, 16, 26), 90, blend=skia.BlendMode.kSrcATop))
+        rx_ = fx_ + inner_dir * 210
+        c.drawCircle(
+            rx_, 660, 340,
+            sp(radial(rx_, 660, 340, [col('#FFE6B0', 55), col('#FFE6B0', 18), col('#FFE6B0', 0)], [0, .45, 1]),
+               blend=skia.BlendMode.kSrcATop),
+        )
+        c.restore()
+
+    def default_zoom(self): return 1.10
+
+    def default_focus(self):
+        a = self.actors[0]
+        return [960.0, 520.0], [lerp(960.0, a.x, 0.35), 495.0]
+
+
+class POV(Shot):
+    """First-person view shot: pure gaze (sharp multi-plane set) or held-prop foreground with breathing forearms."""
+    kind = "pov"; vig = 0.56
+
+    def __init__(self, *a):
+        super().__init__(*a); self.setname = self.setname or "street"
+        who = self.spec.get("who")
+        if who is not None:
+            if who not in self.cast:
+                raise SystemExit(f"shot {self.sh['k']}: pov uses unknown cast id '{who}'")
+            self.hand = make_look(self.cast[who])
+        else:
+            self.hand = make_look({"color": "#58B89C", "skin": "tan"})
+        self.item = self.spec.get("item")
+        self.item_opts = dict(self.spec.get("item_opts") or {})
+        self.hands = self.spec.get("hands", "one" if self.item else "none")
+        floor = _SET_FLOORS.get(self.setname, 1010)
+        chars = self.spec.get("chars", [])
+        if chars:
+            layout = solve_actor_layout(chars, shot_index=self.sh["k"])
+            for i, d in enumerate(chars):
+                x, face = layout[i]
+                self.actors.append(Actor(self, d, x, d.get("y", floor), d.get("s", 0.92), face))
+                if d.get("enter") or d.get("walk"):
+                    self.events.append(("steps", self.t0))
+
+    def build_bg(self, c):
+        o = dict(self.spec); o.setdefault("time", self.time)
+        if self.item:
+            blur_begin(c, 3.5)
+            info = draw_set_flat(c, SETS[self.setname], o)
+            c.restore()
+            self.info = dict(info, far_fn=None, occluders=[], fg_fn=None)
+            return self.info
+        self.info = SETS[self.setname](c, o)
+        return self.info
+
+    def extra_lights(self):
+        out = super().extra_lights()
+        if self.item or self.hands != "none":
+            out.append(('pool', 960, 660, 480, 0.72))
+        return out
+
+    def world(self, c, t):
+        super().world(c, t)
+        if self.hands != "none" or self.item:
+            sw_x = 6.0 * math.sin(t * 1.7)
+            sw_y = 9.0 * math.cos(t * 1.4)
+            cuff = self.hand.get("shirt", "#F4EFE2")
+            if self.hands == "two":
+                sleeve(c, 380 + sw_x * 0.5, 1280 + sw_y * 0.5, 960 + sw_x - 115, 760 + sw_y,
+                       165, self.hand["suit"], cuff=cuff, skin=self.hand["skin"])
+                sleeve(c, 1540 + sw_x * 0.5, 1280 + sw_y * 0.5, 960 + sw_x + 115, 760 + sw_y,
+                       165, self.hand["suit"], cuff=cuff, skin=self.hand["skin"])
+            elif self.hands == "one":
+                sleeve(c, 1480 + sw_x * 0.5, 1280 + sw_y * 0.5, 960 + sw_x + 30, 760 + sw_y,
+                       165, self.hand["suit"], cuff=cuff, skin=self.hand["skin"])
+            if self.item:
+                opts = dict(self.item_opts)
+                opts.setdefault("shadow", False)
+                opts.pop("project_dir", None)
+                draw_prop(
+                    c, self.item, 960 + sw_x, 650 + sw_y,
+                    self.spec.get("item_scale", 1.25), t,
+                    rot=self.spec.get("item_rot", -4),
+                    project_dir=self.tl.project_dir, **opts,
+                )
+
+    def default_zoom(self): return 1.08
+
+    def default_focus(self):
+        la = self.spec.get("look_at")
+        if isinstance(la, (list, tuple)) and len(la) >= 2:
+            return [960.0, 545.0], [float(la[0]), float(la[1])]
+        return [960.0, 545.0], [960.0, 545.0]
 
 
 class Title(Shot):
@@ -971,7 +1123,8 @@ class Crowd(Shot):
     def extra_lights(self): return []
 
 
-KINDS = dict(wide=Wide, dialogue=Wide, walk=Walk, medium=Medium, closeup=Closeup, title=Title, skyline=Skyline, table=Table, map=Map, chart=Chart,
+KINDS = dict(wide=Wide, dialogue=Wide, walk=Walk, medium=Medium, closeup=Closeup, ots=OTS, pov=POV,
+             title=Title, skyline=Skyline, table=Table, map=Map, chart=Chart,
              counter=Counter, icon=Icon, list=ListItem, versus=Versus, crowd=Crowd)
 
 
@@ -992,7 +1145,8 @@ def load_custom_shots(project_dir):
     path = os.path.join(project_dir, "custom_shots.py")
     if not os.path.isfile(path):
         return ""
-    data = open(path, "rb").read()
+    with open(path, "rb") as f:
+        data = f.read()
     digest = hashlib.sha256(data).hexdigest()[:16]
     spec = importlib.util.spec_from_file_location("_project_custom_shots", path)
     mod = importlib.util.module_from_spec(spec)
