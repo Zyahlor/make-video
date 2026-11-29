@@ -312,5 +312,138 @@ class SceneLayerTests(unittest.TestCase):
         self.assertNotAlmostEqual(shot._cam_offset[0], 0.0, delta=10.0)
 
 
+def _boxes_intersect(a, b) -> bool:
+    ax0, ay0, ax1, ay1 = a
+    bx0, by0, bx1, by1 = b
+    return ax0 < bx1 and ax1 > bx0 and ay0 < by1 and ay1 > by0
+
+
+class MultiPlaneSetTests(unittest.TestCase):
+    def _build_shot(self, spec, cast=None):
+        story = _mini_story([spec], cast=cast)
+        tl = Timeline(story, _mini_timing(1, 3.0))
+        built_cast = {k: kit.make_look(v) for k, v in story["cast"].items()}
+        env = _DummyEnv()
+        return shots.build(tl.shots[0], tl, built_cast, env)
+
+    def test_core_interior_sets_expose_occluders_and_behind_anchors(self):
+        expected_back_anchor = {
+            "cafe": "counter_back",
+            "office": "desk_back",
+            "home": "sofa_back",
+            "workshop": "bench_back",
+            "post_counter": "counter_back",
+            "station_room": "desk_back",
+            "keeper_house": "table_back",
+            "hospital": "bed_back",
+            "market": "counter_back",
+        }
+        _, surf = kit.np_surface(320, 180)
+        c = surf.getCanvas()
+        for name, back_key in expected_back_anchor.items():
+            info = shots.SETS[name](c, {"time": "day"})
+            occs = info.get("occluders") or []
+            self.assertGreater(len(occs), 0, f"Set '{name}' must expose non-empty occluders")
+            for z_y, fn in occs:
+                self.assertIsInstance(z_y, (int, float), f"Set '{name}' occluder z_y must be numeric")
+                self.assertTrue(callable(fn), f"Set '{name}' occluder draw_fn must be callable")
+                self.assertGreaterEqual(z_y, 940.0, f"Set '{name}' occluder z_y too small: {z_y}")
+                self.assertLessEqual(z_y, 980.0, f"Set '{name}' occluder z_y too large: {z_y}")
+            anchors = info.get("anchors") or {}
+            self.assertIn(back_key, anchors, f"Set '{name}' missing behind anchor '{back_key}'")
+            self.assertEqual(len(anchors[back_key]), 2)
+
+        # Also verify far_fn on core windowed/outdoor sets
+        for name in ("office", "home", "cafe", "street", "station"):
+            info = shots.SETS[name](c, {"time": "day"})
+            self.assertTrue(callable(info.get("far_fn")), f"Set '{name}' must expose callable far_fn")
+
+    def test_cafe_and_station_fixtures_never_overlap_sign_zones(self):
+        cases = [
+            ("cafe", {"time": "day", "menu": "QUÁN CÀ PHÊ SÁNG"}),
+            ("station", {"time": "day", "sign": "GA TRUNG TÂM"}),
+            ("street", {"time": "night", "shop": "TIỆM BÁNH MÌ"}),
+            ("post_counter", {"time": "day"}),
+            ("office", {"time": "night"}),
+        ]
+        _, surf = kit.np_surface(320, 180)
+        c = surf.getCanvas()
+        for name, spec in cases:
+            info = shots.SETS[name](c, spec)
+            signs = info.get("signs") or []
+            fixtures = info.get("fixtures") or []
+            self.assertGreater(len(signs), 0, f"Set '{name}' must declare signs safe-zones")
+            self.assertGreater(len(fixtures), 0, f"Set '{name}' must declare fixtures bboxes")
+            for sbox in signs:
+                self.assertEqual(len(sbox), 4)
+                for fbox in fixtures:
+                    self.assertEqual(len(fbox), 4)
+                    self.assertFalse(
+                        _boxes_intersect(sbox, fbox),
+                        f"Set '{name}': fixture {fbox} overlaps sign {sbox}",
+                    )
+
+    def test_medium_and_closeup_strip_occluders_and_render_cleanly(self):
+        from engine.layers import draw_set_flat
+
+        self.assertTrue(callable(draw_set_flat))
+        fr = render.Frame()
+        for setname in ("cafe", "office"):
+            med = self._build_shot({
+                "kind": "medium",
+                "set": setname,
+                "time": "day",
+                "s": [0],
+                "who": "customer",
+            })
+            self.assertEqual(med.layers.occluders, [], f"Medium on '{setname}' must strip occluders")
+            self.assertIsNone(med.layers.far, f"Medium on '{setname}' must bake far into blurred mid")
+            self.assertIsNone(med.layers.fg, f"Medium on '{setname}' must strip fg")
+            render.draw_frame(med, fr, med.f0 + 5, False, False)
+            self.assertTrue(fr.buf[..., :3].any(), f"Medium on '{setname}' rendered blank")
+
+            cu = self._build_shot({
+                "kind": "closeup",
+                "set": setname,
+                "time": "night",
+                "s": [0],
+                "who": "customer",
+            })
+            self.assertEqual(cu.layers.occluders, [], f"Closeup on '{setname}' must strip occluders")
+            self.assertIsNone(cu.layers.far, f"Closeup on '{setname}' must bake far into blurred mid")
+            self.assertIsNone(cu.layers.fg, f"Closeup on '{setname}' must strip fg")
+            render.draw_frame(cu, fr, cu.f0 + 5, False, False)
+            self.assertTrue(fr.buf[..., :3].any(), f"Closeup on '{setname}' rendered blank")
+
+    def test_behind_counter_actor_in_cafe_renders_behind_real_cafe_counter(self):
+        from engine.layers import actor_sort_y
+
+        shot = self._build_shot({
+            "kind": "wide",
+            "set": "cafe",
+            "time": "day",
+            "cam": "static",
+            "s": [0],
+            "chars": [
+                {"id": "barista", "seat": "counter_back", "pose": "idle"},
+                {"id": "customer", "x": 600, "pose": "idle"},
+            ],
+        })
+        barista, customer = shot.actors
+        self.assertEqual(barista.layer, "behind")
+        self.assertEqual(customer.layer, "mid")
+        self.assertGreater(len(shot.layers.occluders), 0)
+        counter_z = shot.layers.occluders[0][0]
+        self.assertLess(actor_sort_y(barista), counter_z)
+        self.assertGreater(actor_sort_y(customer), counter_z)
+
+        fr = render.Frame()
+        render.draw_frame(shot, fr, shot.f0 + 10, False, False)
+        self.assertTrue(fr.buf[..., :3].any())
+        # Verify the counter front face at (1400, 860) occludes the red barista torso behind it
+        r, g, b = _rgb_at(fr.buf, 1400, 860)
+        self.assertLess(r - g, 55, f"Expected wooden cafe counter over red barista torso at (1400, 860), got {(r, g, b)}")
+
+
 if __name__ == "__main__":
     unittest.main()

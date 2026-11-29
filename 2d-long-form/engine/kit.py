@@ -356,6 +356,49 @@ def draw_stick(c, x, y, s, spec, face=0, eyes='dot', mouth='smile', brow=0, brow
     c.restore(); c.restore()
 
 
+def _draw_shoe(c, cx, cy, d_dir, shoe_col, lw):
+    """Grounded cel-shaded shoe with rounded toe cap, dark sole strip and crisp toe highlight."""
+    c.save(); c.translate(cx, cy); c.scale(d_dir, 1)
+    p = skia.Path()
+    p.moveTo(-7, 6.5)
+    p.lineTo(23.5, 6.5)
+    p.cubicTo(27.5, 6.5, 27.5, -2.5, 21.0, -5.5)
+    p.cubicTo(14.5, -8.5, 4.5, -9.0, -5.0, -8.0)
+    p.cubicTo(-8.5, -7.5, -9.0, 2.5, -7, 6.5)
+    p.close()
+    c.drawPath(p, fp(shoe_col))
+    c.save(); c.clipPath(p, doAntiAlias=True)
+    # Dark grounded sole strip
+    c.drawRect(skia.Rect(-10, 2.6, 29, 8.0), fp('#1B1920'))
+    # Crisp cel highlight along upper toe cap
+    hi = skia.Path(); hi.moveTo(4.0, -5.6); hi.quadTo(14.5, -6.2, 20.5, -2.4)
+    c.drawPath(hi, ink(max(2.2, lw * .36), shade(shoe_col, 1.42), 205))
+    c.restore()
+    c.drawPath(p, ink(lw * .72))
+    c.restore()
+
+
+def _draw_hand(c, hx_, hy_, side, skin, skin_d, lw, light=-1):
+    """Warm cel-shaded rounded mitten/palm with subtle thumb contour and hard underside shade."""
+    c.save(); c.translate(hx_, hy_)
+    palm = skia.Path(); palm.addOval(skia.Rect(-11.5, -12.5, 11.5, 12.5))
+    thumb = skia.Path(); thumb.addCircle(-side * 9.5, -5.5, 6.2)
+    hand = skia.Op(palm, thumb, skia.PathOp.kUnion_PathOp)
+    c.drawPath(hand, fp(skin))
+    c.save(); c.clipPath(hand, doAntiAlias=True)
+    lit = skia.Path(hand); lit.offset(light * 4.2, -4.8)
+    c.drawPath(skia.Op(hand, lit, skia.PathOp.kDifference_PathOp), fp(skin_d))
+    hi = skia.Path(); hi.addArc(skia.Rect(-8.0, -9.5, 8.0, 6.5), 210 if light < 0 else 280, 55)
+    c.drawPath(hi, ink(max(2.0, lw * .32), shade(skin, 1.15), 175))
+    c.restore()
+    c.drawPath(hand, ink(lw * .8))
+    # Subtle thumb-base crease inside palm
+    cr = skia.Path()
+    cr.moveTo(-side * 5.8, -1.2); cr.quadTo(-side * 2.4, -3.5, -side * 1.4, -6.2)
+    c.drawPath(cr, ink(max(1.8, lw * .38)))
+    c.restore()
+
+
 def draw_char(c, x, y, s, spec, face=0.0, eyes='dot', mouth='smile', brow=0.0, brow_tilt=0.0, arms=('down', 'down'),
               tilt=0.0, bob=0.0, squash=0.0, sweat=-1.0, light=-1, rim=None, hat=None, legs=None, pupil=0.0, sparkle=0.0,
               posture='stand', view='front', pupil_y=0.0, lean=0.0, arm_d=((0.0, 0.0), (0.0, 0.0)), extras=None, t=0.0):
@@ -379,7 +422,7 @@ def draw_char(c, x, y, s, spec, face=0.0, eyes='dot', mouth='smile', brow=0.0, b
                 p.lineTo(hx0 + d_dir * 52, -4)
                 c.drawPath(p, ink(lw))
                 fx_ = hx0 + d_dir * 52
-                oval(c, fx_ - (6 if d_dir > 0 else 24), -13, fx_ + (24 if d_dir > 0 else 6), 3, shoe_col, lw * .72)
+                _draw_shoe(c, fx_, -4, d_dir, shoe_col, lw)
         elif posture == 'kneel':
             # Natural one-knee kneel facing d_dir: back knee rests on floor, front foot planted
             p1 = skia.Path(); p1.moveTo(-12 * d_dir, BODY_BOT - 12 + drop)
@@ -389,7 +432,7 @@ def draw_char(c, x, y, s, spec, face=0.0, eyes='dot', mouth='smile', brow=0.0, b
             p2.lineTo(46 * d_dir, BODY_BOT + 18 + drop); p2.lineTo(44 * d_dir, -4)
             c.drawPath(p2, ink(lw))
             fx_ = 44 * d_dir
-            oval(c, fx_ - (6 if d_dir > 0 else 24), -13, fx_ + (24 if d_dir > 0 else 6), 3, shoe_col, lw * .72)
+            _draw_shoe(c, fx_, -4, d_dir, shoe_col, lw)
         else:
             for (hx0, fx, lift) in (legs or ((-24, 0, 0), (24, 0, 0))):
                 hip_y = BODY_BOT - 8
@@ -402,7 +445,7 @@ def draw_char(c, x, y, s, spec, face=0.0, eyes='dot', mouth='smile', brow=0.0, b
                 c.drawPath(lp_, ink(lw))
                 c.save(); c.translate(foot_x, foot_y)
                 if lift > 1.0: c.rotate(-d_dir * min(18.0, lift * 0.65))
-                oval(c, -6 if d_dir > 0 else -24, -8, 24 if d_dir > 0 else 6, 7, shoe_col, lw * .72)
+                _draw_shoe(c, 0, 0, d_dir, shoe_col, lw)
                 c.restore()
     c.translate(0, drop - bob); c.scale(1 + squash * .6, 1 - squash)
     if abs(lean) > 0.01:
@@ -454,7 +497,7 @@ def draw_char(c, x, y, s, spec, face=0.0, eyes='dot', mouth='smile', brow=0.0, b
         else:
             ap.quadTo(1.35 * ex - .175 * (sx + hx_), 1.35 * ey - .175 * (sy + hy_), hx_, hy_)
         c.drawPath(ap, ink(lw))
-        if show: circ(c, hx_, hy_, 13, spec['skin'], lw * .8)
+        if show: _draw_hand(c, hx_, hy_, side, spec['skin'], spec['skin_d'], lw, light=light)
     c.save(); c.translate(0, HEAD_CY); c.rotate(tilt)
     head = skia.Path(); head.addCircle(0, 0, R); hair = spec.get('hair', 'short')
     if hair == 'bald':

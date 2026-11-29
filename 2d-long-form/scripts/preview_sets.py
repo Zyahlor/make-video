@@ -12,6 +12,7 @@ import skia
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 os.environ["RM_LANG"] = "vi"
 from engine.kit import CREAM, INK, W, H, fit_size, label, rect
+from engine.layers import draw_set_flat
 from engine.sets import SETS
 
 
@@ -45,7 +46,7 @@ def main():
         options = {"set": key, "time": "day"}
         if key in ("office", "street", "skyline", "port"): options["time"] = "night"
         elif key == "rooftop": options["time"] = "dusk"
-        draw(canvas, options)
+        draw_set_flat(canvas, draw, options)
         rect(canvas, 48, 35, 860, 126, '#18161B', 0, r=14)
         title = f"{index:02d}  {NAMES[key]}"
         label(canvas, title, 80, 98, fit_size(title, 58, 740), CREAM)

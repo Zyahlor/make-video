@@ -76,8 +76,31 @@ def city_view(c, x0, y0, x1, y1, time, seed=5):
     c.restore()
 
 
-def window(c, x0, y0, x1, y1, time, frame='#3B2416', seed=5, curtains='#93222B'):
-    city_view(c, x0, y0, x1, y1, time, seed)
+def window_far(c, x0, y0, x1, y1, time, seed=5, pad=260):
+    """Padded exterior sky + city plane drawn behind a cut-out window for camera parallax."""
+    px0, py0, px1, py1 = x0 - pad, y0 - pad, x1 + pad, y1 + pad
+    c.save(); c.clipRect(skia.Rect(px0, py0, px1, py1))
+    sky(c, time, y1, px0, px1)
+    if time == 'night': stars(c); moon(c, x0 + 100, y0 + 84, 30)
+    elif time == 'day': sun(c, x1 - 120, y0 + 100, 40); cloud(c, x0 + 230, y0 + 150, .7, '#FFFFFF', 230)
+    blur_begin(c, 1.6); c.save(); c.translate(px0, y0 + 160); c.scale(.5, .5); far_city(c, 800, time, seed); c.restore(); c.restore()
+    w = x1 - x0
+    specs = ((-.26, .22, .34), (.0, .23, .28), (.26, .2, .4), (.62, .22, .33), (.86, .2, .46), (1.08, .24, .36))
+    for k, (fx, fw, fh) in enumerate(specs):
+        block(c, x0 + fx * w, fw * w, fh * (y1 - y0), y1, seed * 10 + k, time, lw=LW * .7)
+    c.restore()
+
+
+def window(c, x0, y0, x1, y1, time, frame='#3B2416', seed=5, curtains='#93222B', cutout=False):
+    if cutout:
+        c.drawRect(skia.Rect(x0, y0, x1, y1), fp((0, 0, 0), 0, blend=skia.BlendMode.kClear))
+        c.save(); c.clipRect(skia.Rect(x0, y0, x1, y1))
+        for k in (0, 1):
+            px = x0 + 100 + k * 150
+            c.drawPath(skia.Path.Polygon([(px, y0), (px + 60 - k * 30, y0), (px - 190 + 60 - k * 30, y1), (px - 190, y1)], True), fp('#FFFFFF', 15))
+        c.restore()
+    else:
+        city_view(c, x0, y0, x1, y1, time, seed)
     for (a, b, cc, d) in ((x0 - 22, y0 - 22, x1 + 22, y0), (x0 - 22, y1, x1 + 22, y1 + 22), (x0 - 22, y0, x0, y1), (x1, y0, x1 + 22, y1)):
         rect(c, a, b, cc, d, frame, LW * .8)
     mx = (x0 + x1) / 2; my = y0 + (y1 - y0) * .38
@@ -89,6 +112,49 @@ def window(c, x0, y0, x1, y1, time, frame='#3B2416', seed=5, curtains='#93222B')
             poly(c, [(cx0, y0 - 36), (cx1, y0 - 36), (cx1 + 8, y1 + 60), (cx0 - 10, y1 + 60)], curtains, LW)
             for k in (1, 2, 3): c.drawLine(cx0 + k * (cx1 - cx0) / 4, y0 - 30, cx0 - 6 + k * (cx1 - cx0 + 14) / 4, y1 + 54, ink(4, shade(curtains, .75)))
     p = skia.Path(); p.addRect(skia.Rect(x0, y0, x1, y1)); return p
+
+
+def organic_tree(c, x, y, s=1.0, time='day'):
+    """Clustered 3-lobe asymmetric canopy tree with cel shading and subtle wood/branch lines."""
+    fol_col, fol_sh, fol_hi, trunk_col = dict(
+        day=('#4B8B4E', '#35683B', '#72B264', '#6E4A34'),
+        dusk=('#43685A', '#2D4A42', '#628A76', '#4E372E'),
+        night=('#1E3A4A', '#132734', '#2F5668', '#2B2532'),
+    )[time]
+    c.drawOval(skia.Rect(x - 54 * s, y - 10 * s, x + 54 * s, y + 12 * s), fp((0, 0, 0), 55))
+    # Tapered trunk with fork and subtle bark lines
+    trunk = poly(c, [
+        (x - 16 * s, y), (x - 10 * s, y - 122 * s),
+        (x + 10 * s, y - 122 * s), (x + 16 * s, y),
+    ], trunk_col, LW * .85)
+    c.save(); c.clipPath(trunk, doAntiAlias=True)
+    c.drawRect(skia.Rect(x + 2 * s, y - 130 * s, x + 20 * s, y + 4 * s), fp(shade(trunk_col, .75)))
+    c.restore(); c.drawPath(trunk, ink(LW * .85))
+    line(c, x - 4 * s, y - 24 * s, x - 3 * s, y - 78 * s, 3.0 * s, shade(trunk_col, .65))
+    line(c, x + 3 * s, y - 52 * s, x + 4 * s, y - 105 * s, 2.8 * s, shade(trunk_col, .65))
+    # Fork branches reaching up into the canopy
+    line(c, x - 3 * s, y - 110 * s, x - 34 * s, y - 150 * s, 7.5 * s, INK)
+    line(c, x - 3 * s, y - 110 * s, x - 34 * s, y - 150 * s, 3.8 * s, trunk_col)
+    line(c, x + 4 * s, y - 115 * s, x + 36 * s, y - 148 * s, 7.0 * s, INK)
+    line(c, x + 4 * s, y - 115 * s, x + 36 * s, y - 148 * s, 3.4 * s, trunk_col)
+    # 3-lobe asymmetric clustered canopy
+    p1 = skia.Path(); p1.addOval(skia.Rect(x - 102 * s, y - 216 * s, x + 10 * s, y - 112 * s))
+    p2 = skia.Path(); p2.addOval(skia.Rect(x - 54 * s, y - 282 * s, x + 76 * s, y - 146 * s))
+    p3 = skia.Path(); p3.addOval(skia.Rect(x - 2 * s, y - 208 * s, x + 108 * s, y - 108 * s))
+    canopy = skia.Op(skia.Op(p1, p2, skia.PathOp.kUnion_PathOp), p3, skia.PathOp.kUnion_PathOp)
+    c.drawPath(canopy, fp(fol_col))
+    c.save(); c.clipPath(canopy, doAntiAlias=True)
+    # 1 hard cel underside shadow
+    sh = skia.Path(canopy); sh.offset(-14 * s, -22 * s)
+    c.drawPath(skia.Op(canopy, sh, skia.PathOp.kDifference_PathOp), fp(fol_sh))
+    # Crisp upper-left highlight arc
+    hi = skia.Path(); hi.addOval(skia.Rect(x - 36 * s, y - 266 * s, x + 32 * s, y - 220 * s))
+    c.drawPath(hi, fp(fol_hi, 190))
+    # Subtle inner lobe overlap crease
+    crease = skia.Path(); crease.moveTo(x - 14 * s, y - 166 * s); crease.quadTo(x + 12 * s, y - 148 * s, x + 40 * s, y - 158 * s)
+    c.drawPath(crease, ink(3.5 * s, fol_sh))
+    c.restore()
+    c.drawPath(canopy, ink(LW * .9))
 
 
 # ---------------------------------------------------------------- small set dressing
@@ -152,6 +218,7 @@ WALLS = dict(green=('#2F5449', '#2A4C42'), blue=('#2E3E66', '#283759'), plum=('#
 
 def set_office(c, o):
     time = o.get('time', 'night'); wall, stripe = WALLS.get(o.get('wall', 'green'), WALLS['green'])
+    seed = o.get('seed', 5); era = o.get('era', 'modern')
     c.drawRect(skia.Rect(-900, -600, W + 900, 820), fp(wall))
     for i in range(-14, 48): c.drawLine(i * 62, -600, i * 62, 650, ink(10, stripe))
     c.drawRect(skia.Rect(-900, 650, W + 900, 820), fp('#4E3020'))
@@ -159,30 +226,44 @@ def set_office(c, o):
     line(c, -900, 650, W + 900, 650, LW); c.drawRect(skia.Rect(-900, 820, W + 900, H + 600), fp('#6A4429'))
     for i in range(1, 9): c.drawLine(-900, 820 + i * i * 6.5, W + 900, 820 + i * i * 6.5, ink(3, '#553520'))
     line(c, -900, 820, W + 900, 820, LW)
-    win = window(c, 150, 96, 800, 640, time, seed=o.get('seed', 5))
+    win = window(c, 150, 96, 800, 640, time, seed=seed, cutout=True)
     frame_pic(c, 990, 190); wall_clock(c, 1330, 250)
     def_cal = {'vi': 'TH5 12', 'fr': 'MAI 12', 'de': 'MAI 12'}.get(LANG, 'MAY 12')
     calendar(c, 1500, 170, *(o.get('calendar', def_cal).split(' ', 1) + ['12'])[:2])
     rect(c, 1430, 560, 1610, 800, '#7A2228', LW, r=26)
-    c.drawOval(skia.Rect(1160, 1030, 1900, 1090), fp((0, 0, 0), 70, blur=14)); rect(c, 1230, 800, 1850, 1062, '#6E4426', LW)
-    for (dx0, dx1) in ((1262, 1520), (1560, 1818)):
-        rect(c, dx0, 836, dx1, 930, '#7C4E2C', LW * .7); circ(c, (dx0 + dx1) / 2, 883, 9, '#D0A548', LW * .6)
-        rect(c, dx0, 956, dx1, 1040, '#7C4E2C', LW * .7); circ(c, (dx0 + dx1) / 2, 998, 9, '#D0A548', LW * .6)
-    rect(c, 1196, 770, 1884, 802, '#8E5C36', LW); c.drawRect(skia.Rect(1250, 773, 1830, 782), fp('#2F6B45'))
-    banker_lamp(c, 1740, 770)
-    if o.get('era', 'modern') == 'old': old_phone(c, 1320, 770)
-    else: monitor(c, 1440, 770)
-    for k in range(3): rect(c, 1260 + k * 5, 752 - k * 6, 1380 + k * 5, 764 - k * 6, '#F7F3E8', LW * .6)
     plant(c, 60, 1000, .9); rug(c, 560, 930, 1360, 1070)
+
+    def _draw_office_far(fc):
+        window_far(fc, 150, 96, 800, 640, time, seed=seed)
+
+    def _draw_office_desk(oc):
+        oc.drawOval(skia.Rect(1160, 1030, 1900, 1090), fp((0, 0, 0), 70, blur=14))
+        rect(oc, 1230, 800, 1850, 1062, '#6E4426', LW)
+        for (dx0, dx1) in ((1262, 1520), (1560, 1818)):
+            rect(oc, dx0, 836, dx1, 930, '#7C4E2C', LW * .7); circ(oc, (dx0 + dx1) / 2, 883, 9, '#D0A548', LW * .6)
+            rect(oc, dx0, 956, dx1, 1040, '#7C4E2C', LW * .7); circ(oc, (dx0 + dx1) / 2, 998, 9, '#D0A548', LW * .6)
+        rect(oc, 1196, 770, 1884, 802, '#8E5C36', LW)
+        oc.drawRect(skia.Rect(1234, 804, 1846, 816), fp('#4C2D18', 150))
+        oc.drawRect(skia.Rect(1250, 773, 1830, 782), fp('#2F6B45'))
+        banker_lamp(oc, 1740, 770)
+        if era == 'old': old_phone(oc, 1320, 770)
+        else: monitor(oc, 1440, 770)
+        for k in range(3): rect(oc, 1260 + k * 5, 752 - k * 6, 1380 + k * 5, 764 - k * 6, '#F7F3E8', LW * .6)
+
     spill = skia.Path.Polygon([(190, 700), (760, 700), (1040, 1090), (330, 1090)], True)
     return dict(floor=1024, ambient=AMBIENT[time],
                 lights=[('pool', 1740, 720, 600, .95), ('pool', 1000, 560, 430, .92), ('oval', 1000, 1000, 380, 110, .7), ('path', win, .82, 10), ('path', spill, .36, 34)],
                 bulbs=[(1740, 690, 430, '#FFD98A', 70), (1740, 664, 120, '#FFF3C8', 150)], spots=[(520, 1024), (1000, 1024), (1300, 1024)],
-                anchors={'desk': (1480, 770), 'window': (475, 420), 'floor_center': (960, 1024)})
+                anchors={'desk': (1480, 770), 'desk_back': (1520, 895), 'window': (475, 420), 'floor_center': (960, 1024)},
+                far_fn=_draw_office_far,
+                occluders=[(955.0, _draw_office_desk)],
+                signs=[(1500.0, 170.0, 1640.0, 340.0)],
+                fixtures=[(1624.0, 580.0, 1856.0, 776.0), (1268.0, 188.0, 1392.0, 312.0), (990.0, 190.0, 1160.0, 400.0)])
 
 
 def set_home(c, o):
     time = o.get('time', 'night'); wall, stripe = WALLS.get(o.get('wall', 'plum'), WALLS['plum'])
+    seed = o.get('seed', 8)
     c.drawRect(skia.Rect(-900, -600, W + 900, 840), fp(wall))
     for i in range(-14, 48):
         for j in range(-6, 14): c.drawCircle(i * 70 + (j % 2) * 35, j * 70, 7, fp(stripe))
@@ -190,7 +271,7 @@ def set_home(c, o):
     c.drawRect(skia.Rect(-900, 840, W + 900, H + 600), fp('#8A5A36'))
     for i in range(-10, 40): c.drawLine(i * 120, 840, i * 120 - 260, H + 300, ink(3, '#764C2C'))
     line(c, -900, 840, W + 900, 840, LW)
-    win = window(c, 1180, 130, 1700, 600, time, frame='#E8E0D0', seed=o.get('seed', 8), curtains='#3F7A8C')
+    win = window(c, 1180, 130, 1700, 600, time, frame='#E8E0D0', seed=seed, curtains='#3F7A8C', cutout=True)
     # bookshelf
     rect(c, 120, 200, 520, 820, '#6A4428', LW)
     r = random.Random(3)
@@ -198,26 +279,49 @@ def set_home(c, o):
         y = 230 + k * 150; rect(c, 140, y + 128, 500, y + 142, '#5A3824', LW * .6); x = 152
         while x < 480:
             w = r.uniform(22, 40); h = r.uniform(80, 120); rect(c, x, y + 128 - h, x + w, y + 128, r.choice(['#C8242C', '#2F6B9A', '#D0A548', '#3E9A56', '#E8E0D0', '#7A4A8A']), LW * .5); x += w + 4
-    # sofa
+    # sofa backrest & seat cushion stay on mid so seated actors rest naturally against it
     c.drawOval(skia.Rect(620, 1020, 1300, 1080), fp((0, 0, 0), 70, blur=14))
-    rect(c, 640, 760, 1280, 900, '#C2563A', LW, r=30); rect(c, 610, 840, 700, 1040, '#C2563A', LW, r=26); rect(c, 1220, 840, 1310, 1040, '#C2563A', LW, r=26)
+    rect(c, 640, 760, 1280, 900, '#C2563A', LW, r=30)
     rect(c, 690, 880, 1230, 1000, '#D8694A', LW, r=20); line(c, 960, 885, 960, 995, LW * .7)
     # floor lamp
     line(c, 1500, 1040, 1500, 640, 14, INK); line(c, 1500, 1040, 1500, 640, 7, '#D0A548'); oval(c, 1440, 1030, 1560, 1052, '#2B2D3C', LW * .7)
     poly(c, [(1430, 640), (1570, 640), (1540, 540), (1460, 540)], '#FFF0C8', LW)
     plant(c, 1800, 1010, 1.0); rug(c, 520, 980, 1420, 1120, '#3F6E8C')
+
+    def _draw_home_far(fc):
+        window_far(fc, 1180, 130, 1700, 600, time, seed=seed)
+
+    def _draw_home_fg(oc):
+        # Sofa side armrests & low wooden coffee table edge in front of seated/behind actors
+        rect(oc, 610, 840, 700, 1040, '#C2563A', LW, r=26)
+        rect(oc, 1220, 840, 1310, 1040, '#C2563A', LW, r=26)
+        oc.drawOval(skia.Rect(730, 1040, 1190, 1076), fp((0, 0, 0), 58, blur=8))
+        rect(oc, 775, 994, 804, 1058, '#5E3A24', LW * .75)
+        rect(oc, 1116, 994, 1145, 1058, '#5E3A24', LW * .75)
+        rect(oc, 745, 962, 1175, 998, '#8E5B38', LW, r=8)
+        oc.drawRect(skia.Rect(755, 966, 1165, 974), fp('#B37A50', 180))
+        rect(oc, 840, 932, 878, 962, '#F4EFE2', LW * .55, r=6)
+
     return dict(floor=1030, ambient=AMBIENT[time],
                 lights=[('pool', 1500, 640, 640, .95), ('pool', 960, 640, 520, .8), ('path', win, .8, 10), ('oval', 960, 1030, 520, 120, .6)],
                 bulbs=[(1500, 600, 360, '#FFD98A', 80)], spots=[(800, 1030), (1120, 1030), (1450, 1030)],
-                anchors={'sofa': (960, 885), 'sofa_left': (800, 885), 'sofa_right': (1120, 885), 'window': (1440, 420), 'floor_center': (960, 1030)})
+                anchors={'sofa': (960, 885), 'sofa_left': (800, 885), 'sofa_right': (1120, 885),
+                         'sofa_back': (960, 895), 'table_back': (960, 895),
+                         'window': (1440, 420), 'floor_center': (960, 1030)},
+                far_fn=_draw_home_far,
+                occluders=[(960.0, _draw_home_fg)])
 
 
 def set_street(c, o):
-    time = o.get('time', 'night'); sky(c, time, 760)
-    if time == 'night': stars(c); moon(c, 1500, 150, 36); cloud(c, 700, 220, 1.0)
-    elif time == 'day': sun(c, 1560, 160); cloud(c, 500, 210, 1.2, '#FFFFFF', 235); cloud(c, 1200, 300, .9, '#FFFFFF', 220)
-    else: cloud(c, 700, 260, 1.1, '#E58A7A')
-    blur_begin(c, 2.0); far_city(c, 660, time, 8); c.restore()
+    time = o.get('time', 'night')
+
+    def _draw_street_far(fc):
+        sky(fc, time, 760)
+        if time == 'night': stars(fc); moon(fc, 1500, 150, 36); cloud(fc, 700, 220, 1.0)
+        elif time == 'day': sun(fc, 1560, 160); cloud(fc, 500, 210, 1.2, '#FFFFFF', 235); cloud(fc, 1200, 300, .9, '#FFFFFF', 220)
+        else: cloud(fc, 700, 260, 1.1, '#E58A7A')
+        blur_begin(fc, 2.0); far_city(fc, 660, time, 8); fc.restore()
+
     for (x, w, h, sd) in ((-90, 300, 500, 21), (210, 240, 410, 22), (1660, 250, 400, 24), (1900, 260, 470, 25)):
         block(c, x, w, h, 760, sd, time, lit=.34)
     def_shop = {'vi': 'QUÁN NHỎ', 'fr': 'CAFÉ', 'de': 'CAFÉ'}.get(LANG, 'CAFE')
@@ -237,11 +341,15 @@ def set_street(c, o):
         for kx in range(-6, 32):
             xx = kx * (wd + 10) + (row % 2) * wd / 2 - 100
             c.drawRRect(skia.RRect.MakeRectXY(skia.Rect(xx, yy, xx + wd, yy + 24 + row * 2), 10, 10), fp(shade(road, 1.12) if r.random() < .7 else shade(road, 1.25)))
+    organic_tree(c, 880, 772, 0.92, time)
     street_lamp(c, 560, 842, 330); cone = cone_path(560, 300, 80, 760, 780, lean=110)
     return dict(floor=1000, ambient=dict(night='#5A69B6', dusk=AMBIENT['dusk'], day=AMBIENT['day'])[time],
                 lights=[('path', cone, .92, 24), ('oval', 690, 1000, 520, 120, .85), ('pool', 1260, 640, 380, .9), ('pool', 960, 560, 420, .5)],
                 bulbs=[(560, 290, 130, '#FFF0B4', 170), (1260, 640, 360, '#FFD98A', 44)], cone=cone, spots=[(400, 1000), (860, 1000), (1300, 1000)],
-                anchors={'sidewalk': (1340, 845), 'curb': (680, 845), 'shop_door': (1510, 760)})
+                anchors={'sidewalk': (1340, 845), 'curb': (680, 845), 'shop_door': (1510, 760)},
+                far_fn=_draw_street_far,
+                signs=[(1095.0, 390.0, 1655.0, 466.0)],
+                fixtures=[(512.0, 218.0, 608.0, 846.0)])
 
 
 def set_skyline(c, o):
@@ -357,32 +465,54 @@ def set_port(c, o):
 
 def set_cafe(c, o):
     """Cafe interior with a street view, counter, tables and warm practical lights."""
-    time = o.get('time', 'day')
+    time = o.get('time', 'day'); seed = o.get('seed', 11)
     wall = '#D7C5A4' if time == 'day' else '#554A52'
     c.drawRect(skia.Rect(-900, -600, W + 900, 800), fp(wall))
     for x in range(-400, 2400, 160): line(c, x, 0, x, 800, 3, shade(wall, .87))
-    win = window(c, 160, 130, 800, 690, time, frame='#5A3D2D', seed=o.get('seed', 11), curtains=None)
+    win = window(c, 160, 130, 800, 690, time, frame='#5A3D2D', seed=seed, curtains=None, cutout=True)
+    # Menu board safe-zone: (1000, 210, 1770, 700)
     rect(c, 1000, 210, 1770, 700, '#6E4936', LW)
     for x in (1070, 1320, 1570):
         rect(c, x, 300, x + 145, 520, '#D0B48A', LW * .6)
         for yy in (350, 430): line(c, x + 16, yy, x + 130, yy, 4, '#765039')
     def_menu = {'vi': 'CÀ PHÊ', 'fr': 'CAFÉ', 'de': 'CAFÉ'}.get(LANG, 'CAFE')
-    label(c, o.get('menu', def_menu), 1380, 275, fit_size(o.get('menu', def_menu), 54, 690), CREAM, align='center')
+    label(c, o.get('menu', def_menu), 1385, 275, fit_size(o.get('menu', def_menu), 54, 690), CREAM, align='center')
     c.drawRect(skia.Rect(-900, 800, W + 900, H + 600), fp('#8B694F')); line(c, -900, 800, W + 900, 800, LW)
     for x in range(-400, 2400, 250): line(c, x, 800, x - 230, H + 450, 3, '#72533E')
-    rect(c, 970, 720, 1830, 810, '#A86C47', LW); rect(c, 1000, 800, 1790, 1020, '#74503C', LW)
-    for x in (1110, 1370, 1630):
-        rect(c, x, 705, x + 65, 745, '#F4EFE2', LW * .6, r=8)
-        c.drawOval(skia.Rect(x + 48, 710, x + 85, 737), ink(5, '#F4EFE2'))
     for x in (500, 760):
         oval(c, x - 145, 960, x + 145, 1000, '#5B3C2F', LW)
         line(c, x, 975, x, 1070, 16, '#4B3730')
         for dx in (-105, 105): rect(c, x + dx - 34, 920, x + dx + 34, 1005, '#874D3D', LW * .7, r=10)
-    for x in (550, 1470):
-        line(c, x, -150, x, 250, 8, '#3B3431'); poly(c, [(x - 80, 245), (x + 80, 245), (x + 52, 345), (x - 52, 345)], '#D0A548', LW)
-    return dict(floor=1010, ambient=AMBIENT[time], lights=[('path', win, .72, 12), ('pool', 550, 370, 560, .9), ('pool', 1470, 370, 680, .9)],
-                bulbs=[(550, 330, 300, '#FFD98A', 65), (1470, 330, 340, '#FFD98A', 65)], spots=[(500, 1010), (850, 1010), (1450, 1010)],
-                anchors={'counter': (1370, 720), 'table_left': (500, 960), 'table_right': (760, 960)})
+    # Hanging pendant lamps placed strictly clear of the menu board (1000, 210, 1770, 700)
+    lamp_specs = ((480, 155, 235), (1385, 80, 160))
+    fixtures = []
+    for lx, y_top, y_bot in lamp_specs:
+        line(c, lx, -150, lx, y_top + 4, 8, '#3B3431')
+        poly(c, [(lx - 70, y_top), (lx + 70, y_top), (lx + 46, y_bot), (lx - 46, y_bot)], '#D0A548', LW)
+        c.drawLine(lx - 40, y_bot - 10, lx + 40, y_bot - 10, ink(4, '#FFF2BE'))
+        fixtures.append((float(lx - 70), -150.0, float(lx + 70), float(y_bot)))
+
+    def _draw_cafe_far(fc):
+        window_far(fc, 160, 130, 800, 690, time, seed=seed)
+
+    def _draw_cafe_counter(oc):
+        rect(oc, 1000, 800, 1790, 1020, '#74503C', LW)
+        oc.drawRect(skia.Rect(1004, 808, 1786, 824), fp('#4C3124', 160))
+        for px in (1200, 1400, 1600): line(oc, px, 824, px, 1016, 4, '#5A3D2E')
+        rect(oc, 970, 720, 1830, 810, '#A86C47', LW)
+        oc.drawRect(skia.Rect(980, 725, 1820, 738), fp('#C98A5E', 175))
+        for x in (1110, 1370, 1630):
+            rect(oc, x, 705, x + 65, 745, '#F4EFE2', LW * .6, r=8)
+            oc.drawOval(skia.Rect(x + 48, 710, x + 85, 737), ink(5, '#F4EFE2'))
+
+    return dict(floor=1010, ambient=AMBIENT[time],
+                lights=[('path', win, .72, 12), ('pool', 480, 320, 560, .9), ('pool', 1385, 320, 700, .9)],
+                bulbs=[(480, 235, 300, '#FFD98A', 65), (1385, 165, 340, '#FFD98A', 65)], spots=[(500, 1010), (850, 1010), (1450, 1010)],
+                anchors={'counter': (1370, 720), 'counter_back': (1400, 885), 'table_left': (500, 960), 'table_right': (760, 960)},
+                far_fn=_draw_cafe_far,
+                occluders=[(950.0, _draw_cafe_counter)],
+                signs=[(1000.0, 210.0, 1770.0, 700.0)],
+                fixtures=fixtures)
 
 
 def set_lab(c, o):
@@ -411,15 +541,30 @@ def set_lab(c, o):
 
 def set_station(c, o):
     """Train platform with tracks, timetable, canopy and receding architecture."""
-    time = o.get('time', 'day'); sky(c, time, 700)
-    if time == 'night': stars(c); moon(c, 1530, 150, 38)
-    elif time == 'day': cloud(c, 1400, 180, 1.2, '#FFFFFF', 220)
-    blur_begin(c, 2); far_city(c, 720, time, o.get('seed', 15)); c.restore()
-    for x in (-100, 410, 920, 1430, 1940):
+    time = o.get('time', 'day'); seed = o.get('seed', 15)
+
+    def _draw_station_far(fc):
+        sky(fc, time, 700)
+        if time == 'night': stars(fc); moon(fc, 1530, 150, 38)
+        elif time == 'day': cloud(fc, 1400, 180, 1.2, '#FFFFFF', 220)
+        blur_begin(fc, 2); far_city(fc, 720, time, seed); fc.restore()
+
+    fixtures = []
+    # Columns positioned strictly clear of the station sign safe-zone (190, 280, 870, 485)
+    for x in (-100, 120, 920, 1430, 1940):
         rect(c, x, 130, x + 42, 865, '#53626A', LW)
         rect(c, x - 34, 170, x + 76, 195, '#41535B', LW * .7)
+        fixtures.append((float(x), 130.0, float(x + 42), 865.0))
+        fixtures.append((float(x - 34), 170.0, float(x + 76), 195.0))
     poly(c, [(-900, -200), (W + 900, -200), (W + 900, 115), (-900, 115)], '#526875', LW)
     for x in range(-500, 2600, 185): line(c, x, 110, x + 70, 170, 5, '#33434C')
+    # Canopy platform lamps cleanly above the sign board (y <= 205 < 280) and between columns
+    for lx in (530, 1200):
+        line(c, lx, 115, lx, 155, 7, '#33434C')
+        poly(c, [(lx - 52, 155), (lx + 52, 155), (lx + 36, 205), (lx - 36, 205)], '#E9D38A', LW * .8)
+        fixtures.append((float(lx - 52), 115.0, float(lx + 52), 205.0))
+    # Sign mount rods from canopy to top of sign board
+    for rx in (300, 760): line(c, rx, 115, rx, 280, 8, '#33434C')
     rect(c, 190, 280, 870, 485, '#243B49', LW, r=10)
     def_sign = {'vi': 'GA TÀU', 'fr': 'QUAI 1', 'de': 'GLEIS 1'}.get(LANG, 'PLATFORM 1')
     sign = o.get('sign', def_sign)
@@ -431,9 +576,12 @@ def set_station(c, o):
     for y in (850, 920, 985): line(c, -900, y, W + 900, y, 4, '#8A8E86')
     rect(c, -900, 1000, W + 900, H + 600, '#484D51', LW)
     line(c, -900, 1020, W + 900, 1020, 12, '#D3B85C')
-    return dict(floor=980, ambient=AMBIENT[time], lights=[('pool', 530, 390, 640, .8), ('pool', 1500, 470, 700, .75)],
-                bulbs=[(530, 220, 320, '#FFF3C8', 55), (1500, 220, 320, '#FFF3C8', 55)], spots=[(450, 980), (960, 980), (1500, 980)],
-                anchors={'bench': (960, 980), 'sign': (530, 380)})
+    return dict(floor=980, ambient=AMBIENT[time], lights=[('pool', 530, 390, 640, .8), ('pool', 1200, 470, 700, .75)],
+                bulbs=[(530, 210, 320, '#FFF3C8', 55), (1200, 210, 320, '#FFF3C8', 55)], spots=[(450, 980), (960, 980), (1500, 980)],
+                anchors={'bench': (960, 980), 'sign': (530, 380)},
+                far_fn=_draw_station_far,
+                signs=[(190.0, 280.0, 870.0, 485.0)],
+                fixtures=fixtures)
 
 
 def set_hospital(c, o):
@@ -450,15 +598,26 @@ def set_hospital(c, o):
     rect(c, 1510, 250, 1710, 460, '#F4F5EE', LW)
     line(c, 1610, 280, 1610, 430, 12, '#B95755'); line(c, 1540, 355, 1680, 355, 12, '#B95755')
     c.drawRect(skia.Rect(-900, 820, W + 900, H + 600), fp('#A7B9B5')); line(c, -900, 820, W + 900, 820, LW)
+    # Bed mattress/pillow stays on mid; foreground frame, wheels and safety rail live on occluder plane
     rect(c, 170, 670, 820, 775, '#E5ECE7', LW, r=22)
-    rect(c, 125, 765, 875, 890, '#95B3B8', LW, r=20)
-    for x in (230, 760): circ(c, x, 930, 33, '#46545B', LW)
-    line(c, 116, 780, 116, 660, 14, '#697D83'); line(c, 885, 780, 885, 660, 14, '#697D83')
     poly(c, [(880, 200), (980, 200), (940, 800), (840, 800)], '#BFD7CF', LW * .7)
     rect(c, 1540, 800, 1740, 870, '#E8ECE7', LW); line(c, 1640, 870, 1640, 1000, 12, '#65777D')
     for x in (1580, 1700): circ(c, x, 1005, 21, '#46545B', LW * .7)
+
+    def _draw_hospital_bed_fg(oc):
+        rect(oc, 125, 765, 875, 890, '#95B3B8', LW, r=20)
+        for x in (230, 760): circ(oc, x, 930, 33, '#46545B', LW)
+        line(oc, 116, 780, 116, 660, 14, '#697D83'); line(oc, 885, 780, 885, 660, 14, '#697D83')
+        # Front bed safety rail
+        line(oc, 185, 742, 815, 742, 11, INK); line(oc, 185, 742, 815, 742, 5, '#CFD8DC')
+        for rx in (240, 500, 760):
+            line(oc, rx, 742, rx, 792, 9, INK); line(oc, rx, 742, rx, 792, 4, '#CFD8DC')
+
     return dict(floor=1010, ambient=AMBIENT[time], lights=[('path', win, .7, 10), ('pool', 560, 450, 650, .83), ('pool', 1300, 460, 700, .78)],
-                bulbs=[(1210, 220, 380, '#D4F2EC', 50)], spots=[(550, 1010), (1080, 1010), (1570, 1010)])
+                bulbs=[(1210, 220, 380, '#D4F2EC', 50)], spots=[(550, 1010), (1080, 1010), (1570, 1010)],
+                anchors={'bed': (500, 765), 'bed_back': (500, 815), 'table_back': (500, 815),
+                         'window': (440, 380), 'floor_center': (1080, 1010)},
+                occluders=[(955.0, _draw_hospital_bed_fg)])
 
 
 def set_market(c, o):
@@ -475,16 +634,25 @@ def set_market(c, o):
             xx = x - 70 + i * 112
             poly(c, [(xx, 410), (xx + 55, 410), (xx + 100, 520), (xx + 45, 520)], '#F5E8CF', 0)
         c.restore(); c.drawPath(aw, ink(LW))
-        rect(c, x + 20, 690, x + 680, 785, '#8E6348', LW)
-        for k in range(7):
-            xx = x + 80 + k * 82
-            circ(c, xx, 690 - (k % 2) * 20, 30, ['#CB624D', '#D5B75F', '#78A777'][k % 3], LW * .5)
         for xx in (x + 30, x + 640): line(c, xx, 520, xx, 820, 12, '#614936')
     c.drawRect(skia.Rect(-900, 810, W + 900, H + 600), fp('#AA9D84'))
     for x in range(-200, 2400, 220): line(c, x, 820, x - 150, H + 320, 3, '#857D6B')
     line(c, -900, 810, W + 900, 810, LW)
+
+    def _draw_market_stalls_fg(oc):
+        for x in (80, 1130):
+            rect(oc, x + 20, 690, x + 680, 820, '#7B543C', LW)
+            rect(oc, x + 12, 682, x + 688, 718, '#A0704E', LW)
+            for k in range(7):
+                xx = x + 80 + k * 82
+                circ(oc, xx, 686 - (k % 2) * 18, 30, ['#CB624D', '#D5B75F', '#78A777'][k % 3], LW * .5)
+
     return dict(floor=1010, ambient=AMBIENT[time], lights=[('pool', 460, 550, 680, .8), ('pool', 1480, 550, 700, .8)],
-                bulbs=[(500, 500, 340, '#FFD98A', 40), (1500, 500, 340, '#FFD98A', 40)], spots=[(430, 1010), (960, 1010), (1500, 1010)])
+                bulbs=[(500, 500, 340, '#FFD98A', 40), (1500, 500, 340, '#FFD98A', 40)], spots=[(430, 1010), (960, 1010), (1500, 1010)],
+                anchors={'stall_left': (430, 690), 'stall_right': (1480, 690),
+                         'counter_back': (430, 705), 'stall_left_back': (430, 705), 'stall_right_back': (1480, 705),
+                         'floor_center': (960, 1010)},
+                occluders=[(950.0, _draw_market_stalls_fg)])
 
 
 def set_rooftop(c, o):
@@ -839,11 +1007,6 @@ def set_workshop(c, o):
     for cx, cr in ((730, 46), (865, 38), (945, 28)):
         circ(c, cx, 300, cr, '#E7D8B6', LW * .65); line(c, cx, 300, cx, 300 - cr * .6, 4); line(c, cx, 300, cx + cr * .45, 300 + 6, 4)
     for tx in (690, 740, 790, 840): line(c, tx, 370, tx, 422, 6, '#3B342E')
-    # workbench on left
-    rect(c, 90, 645, 760, 690, '#8A5B3C', LW); rect(c, 125, 690, 160, 980, '#6B452E', LW * .8); rect(c, 685, 690, 720, 980, '#6B452E', LW * .8)
-    rect(c, 170, 598, 390, 645, '#6C735B', LW * .6)
-    circ(c, 265, 588, 52, '#C8AE74', LW * .7); circ(c, 265, 588, 38, '#F2E5C6', LW * .5); line(c, 265, 588, 282, 566, 3.5)
-    circ(c, 610, 592, 26, '#A4B5AE', LW * .6); line(c, 630, 612, 665, 642, 8, '#4E3E30')
     # overhead warm lamp (hung cleanly between window and cabinet)
     line(c, 820, -140, 820, 115, 7, '#342D2A'); poly(c, [(745, 115), (895, 115), (868, 178), (772, 178)], '#C89B42', LW)
     # 3-drawer wooden cabinet on right
@@ -851,11 +1014,21 @@ def set_workshop(c, o):
     for yy in (512, 638, 764):
         rect(c, 1150, yy, 1610, yy + 106, '#966C49', LW * .75)
         circ(c, 1380, yy + 53, 10, '#D4B06A', LW * .55)
+
+    def _draw_workshop_bench(oc):
+        rect(oc, 125, 690, 160, 980, '#6B452E', LW * .8); rect(oc, 685, 690, 720, 980, '#6B452E', LW * .8)
+        rect(oc, 90, 645, 760, 690, '#8A5B3C', LW)
+        oc.drawRect(skia.Rect(100, 650, 750, 660), fp('#AE7954', 175))
+        rect(oc, 170, 598, 390, 645, '#6C735B', LW * .6)
+        circ(oc, 265, 588, 52, '#C8AE74', LW * .7); circ(oc, 265, 588, 38, '#F2E5C6', LW * .5); line(oc, 265, 588, 282, 566, 3.5)
+        circ(oc, 610, 592, 26, '#A4B5AE', LW * .6); line(oc, 630, 612, 665, 642, 8, '#4E3E30')
+
     return dict(floor=1010, ambient=AMBIENT[time],
                 lights=[('path', win, .72, 12), ('pool', 820, 380, 660, .92), ('pool', 1360, 680, 640, .8)],
                 bulbs=[(820, 168, 340, '#FFD98A', 75)] if time != 'day' else [],
                 spots=[(760, 1010), (1050, 1010)],
-                anchors={'bench': (430, 645), 'cabinet': (1380, 480), 'drawer': (1380, 825), 'window': (335, 325), 'floor_center': (920, 1010)})
+                anchors={'bench': (430, 645), 'bench_back': (430, 855), 'cabinet': (1380, 480), 'drawer': (1380, 825), 'window': (335, 325), 'floor_center': (920, 1010)},
+                occluders=[(955.0, _draw_workshop_bench)])
 
 
 def set_post_counter(c, o):
@@ -885,16 +1058,24 @@ def set_post_counter(c, o):
             rect(c, px, py, px + 144, py + 76, '#5A3D29', LW * .45)
             if (row + col_i) % 2 == 0:
                 rect(c, px + 16, py + 36, px + 124, py + 72, '#EADEC0', LW * .4)
-    # service counter
-    rect(c, 920, 755, 1870, 805, '#A0704A', LW); rect(c, 950, 805, 1840, 1020, '#724D34', LW)
-    for gx in (1160, 1420, 1680): line(c, gx, 805, gx, 1020, 4, '#5A3C28')
-    # pendant lamp (cleanly above the sign)
+    # pendant lamp (cleanly above the sign: y <= 126 < 155)
     line(c, 1425, -140, 1425, 72, 7, '#342D2A'); poly(c, [(1355, 72), (1495, 72), (1470, 126), (1380, 126)], '#D4A84E', LW * .8)
+
+    def _draw_post_counter_fg(oc):
+        rect(oc, 950, 805, 1840, 1020, '#724D34', LW)
+        oc.drawRect(skia.Rect(954, 809, 1836, 823), fp('#4C3120', 150))
+        for gx in (1160, 1420, 1680): line(oc, gx, 805, gx, 1020, 4, '#5A3C28')
+        rect(oc, 920, 755, 1870, 805, '#A0704A', LW)
+        oc.drawRect(skia.Rect(930, 760, 1860, 770), fp('#C28D62', 175))
+
     return dict(floor=1015, ambient=AMBIENT[time],
                 lights=[('pool', 620, 420, 680, .82), ('pool', 1360, 480, 740, .92)],
                 bulbs=[(1425, 118, 320, '#FFF0B4', 60)] if time != 'day' else [],
                 spots=[(640, 1015), (1260, 1015)],
-                anchors={'counter': (1260, 755), 'map_wall': (530, 355), 'shelves': (1425, 365), 'floor_center': (760, 1015)})
+                anchors={'counter': (1260, 755), 'counter_back': (1360, 895), 'map_wall': (530, 355), 'shelves': (1425, 365), 'floor_center': (760, 1015)},
+                occluders=[(950.0, _draw_post_counter_fg)],
+                signs=[(1080.0, 155.0, 1770.0, 235.0)],
+                fixtures=[(1355.0, -140.0, 1495.0, 126.0)])
 
 
 def set_station_room(c, o):
@@ -926,23 +1107,29 @@ def set_station_room(c, o):
     line(c, (x0 + x1) / 2, y0, (x0 + x1) / 2, y1, LW * .8, '#3C322C')
     line(c, x0, (y0 + y1) / 2, x1, (y0 + y1) / 2, LW * .6, '#3C322C')
     win = skia.Path(); win.addRect(skia.Rect(x0, y0, x1, y1))
-    # mail sorting cubbies & desk on left
+    # mail sorting cubbies on left
     rect(c, 140, 280, 820, 560, '#6B4A34', LW)
     for row in range(2):
         for col_i in range(4):
             px, py = 166 + col_i * 158, 308 + row * 116
             rect(c, px, py, px + 140, py + 92, '#4E3525', LW * .5)
             rect(c, px + 14, py + 52, px + 122, py + 86, '#EADDC0', LW * .4)
-    rect(c, 120, 745, 850, 790, '#8E5E3D', LW); rect(c, 160, 790, 194, 1005, '#6B452E', LW * .7); rect(c, 775, 790, 810, 1005, '#6B452E', LW * .7)
-    banker_lamp(c, 730, 745)
     # wooden bench in center-right
     rect(c, 840, 890, 1260, 932, '#8A5C3B', LW * .85)
     for bx in (880, 1210): rect(c, bx, 932, bx + 24, 1010, '#68442C', LW * .6)
+
+    def _draw_station_desk(oc):
+        rect(oc, 160, 790, 194, 1005, '#6B452E', LW * .7); rect(oc, 775, 790, 810, 1005, '#6B452E', LW * .7)
+        rect(oc, 120, 745, 850, 790, '#8E5E3D', LW)
+        oc.drawRect(skia.Rect(130, 750, 840, 759), fp('#B27D56', 175))
+        banker_lamp(oc, 730, 745)
+
     return dict(floor=1010, ambient=AMBIENT[time],
                 lights=[('pool', 730, 680, 620, .92), ('path', win, .78, 12), ('pool', 1050, 620, 560, .7)],
                 bulbs=[(730, 660, 320, '#FFD98A', 75)] if time != 'day' else [],
                 spots=[(640, 1010), (1180, 1010)],
-                anchors={'desk': (490, 745), 'window': (1425, 355), 'bench': (1050, 890), 'floor_center': (960, 1010)})
+                anchors={'desk': (490, 745), 'desk_back': (490, 880), 'window': (1425, 355), 'bench': (1050, 890), 'floor_center': (960, 1010)},
+                occluders=[(955.0, _draw_station_desk)])
 
 
 def set_keeper_house(c, o):
@@ -972,14 +1159,19 @@ def set_keeper_house(c, o):
     rect(c, 200, 255, 290, 360, '#E8DCC0', LW * .6); rect(c, 340, 290, 415, 360, '#8BAAB5', LW * .6, r=10)
     # wooden chair near table
     rect(c, 695, 710, 725, 995, '#6C4932', LW * .75); rect(c, 695, 885, 865, 918, '#8A5D3E', LW * .75); rect(c, 835, 918, 862, 1005, '#6C4932', LW * .7)
-    # wooden worktable + warm lamp
-    rect(c, 920, 755, 1560, 798, '#8E5E3E', LW); rect(c, 960, 798, 996, 1010, '#6B452E', LW * .75); rect(c, 1485, 798, 1520, 1010, '#6B452E', LW * .75)
-    line(c, 1465, 755, 1465, 625, 10, '#3D342E'); poly(c, [(1415, 625), (1515, 625), (1492, 555), (1438, 555)], '#F8E7B4', LW * .8)
+
+    def _draw_keeper_table(oc):
+        rect(oc, 960, 798, 996, 1010, '#6B452E', LW * .75); rect(oc, 1485, 798, 1520, 1010, '#6B452E', LW * .75)
+        rect(oc, 920, 755, 1560, 798, '#8E5E3E', LW)
+        oc.drawRect(skia.Rect(930, 760, 1550, 769), fp('#B37E58', 175))
+        line(oc, 1465, 755, 1465, 625, 10, '#3D342E'); poly(oc, [(1415, 625), (1515, 625), (1492, 555), (1438, 555)], '#F8E7B4', LW * .8)
+
     return dict(floor=1015, ambient=AMBIENT[time],
                 lights=[('pool', 1465, 610, 620, .95), ('pool', 980, 680, 640, .82), ('path', win, .72, 12)],
                 bulbs=[(1465, 595, 340, '#FFD98A', 85)] if time != 'day' else [],
                 spots=[(600, 1015), (960, 1015)],
-                anchors={'table': (1180, 755), 'chair': (770, 885), 'window': (1445, 355), 'floor_center': (620, 1015)})
+                anchors={'table': (1180, 755), 'table_back': (1240, 885), 'chair': (770, 885), 'window': (1445, 355), 'floor_center': (620, 1015)},
+                occluders=[(955.0, _draw_keeper_table)])
 
 
 SETS = dict(corridor=set_corridor, studio=set_studio, downstairs=set_downstairs, guard=set_guard, bus=set_bus,

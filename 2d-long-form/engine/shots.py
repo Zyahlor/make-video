@@ -8,7 +8,7 @@ from .props import DOCS, draw_prop, sleeve, bills, arrow
 from .fx import poplabel, stamp, tag, lower_third, typed, ring, bubble, number_badge
 from .templates import allow_poplabels
 from .interactions import anchor_xy, prepare_interactions, draw_interactions
-from .layers import BEHIND_SEATS, build_scene_layers, composite_world
+from .layers import BEHIND_SEATS, build_scene_layers, composite_world, draw_set_flat
 
 PADX, PADY = 420, 260
 LABEL_SLOTS = [(330, -5), (560, 4), (780, -3), (200, 5)]
@@ -572,9 +572,9 @@ class Medium(Shot):
 
     def build_bg(self, c):
         blur_begin(c, 8); c.save(); c.translate(-320, -140); c.scale(1.25, 1.25)
-        o = dict(self.spec); o.setdefault("time", self.time); info = SETS[self.setname](c, o); c.restore(); c.restore()
+        o = dict(self.spec); o.setdefault("time", self.time); info = draw_set_flat(c, SETS[self.setname], o); c.restore(); c.restore()
         if info.get("ambient"): night(c, [('pool', 960, 520, 950, .58)], info["ambient"] if self.time != "day" else '#E8E2DA')
-        self.info = dict(info, lights=None, bulbs=[])
+        self.info = dict(info, lights=None, bulbs=[], far_fn=None, occluders=[], fg_fn=None)
 
     def default_zoom(self): return 1.12
 
@@ -596,9 +596,9 @@ class Closeup(Shot):
 
     def build_bg(self, c):
         blur_begin(c, 13); c.save(); c.translate(-900 if self.spec.get("side", "left") == "right" else -1500, -200); c.scale(1.5, 1.5)
-        o = dict(self.spec); o.setdefault("time", self.time); info = SETS[self.setname](c, o); c.restore(); c.restore()
+        o = dict(self.spec); o.setdefault("time", self.time); info = draw_set_flat(c, SETS[self.setname], o); c.restore(); c.restore()
         if info.get("ambient"): night(c, [('pool', 960, 520, 900, .55)], info["ambient"] if self.time != "day" else '#E8E2DA')
-        self.info = dict(info, lights=None, bulbs=[])
+        self.info = dict(info, lights=None, bulbs=[], far_fn=None, occluders=[], fg_fn=None)
 
     def extra_glow(self):
         a = self.actors[0]; return [(a.x - (600 if a.x > 960 else -420), 380, 700, '#FFD98A', 36 if self.night else 18)]

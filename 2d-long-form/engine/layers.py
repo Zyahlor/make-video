@@ -7,7 +7,7 @@ from typing import Callable
 import skia
 
 from .interactions import draw_interactions
-from .kit import C, LINEAR, np_image, np_surface
+from .kit import C, H, LINEAR, W, np_image, np_surface
 
 BEHIND_SEATS = frozenset(("counter_back", "barista", "desk_back", "table_back", "booth_back"))
 
@@ -83,6 +83,44 @@ def build_scene_layers(
 
     signs = list(info.get("signs") or [])
     return SceneLayers(far=far, mid=mid, occluders=occluders, fg=fg, signs=signs), info
+
+
+def draw_set_flat(c: skia.Canvas, set_fn, spec: dict) -> dict:
+    """Render all planes of a set (far -> mid -> sorted occluders -> fg) flat onto ``c``.
+
+    Returns a shallow copy of ``info`` with ``far_fn``, ``occluders``, and ``fg_fn``
+    stripped so zoomed/blurred shots (``Medium``/``Closeup``) never leak unscaled
+    layers or blank sky cutouts.
+    """
+    rec = skia.PictureRecorder()
+    mc = rec.beginRecording(skia.Rect(-2000, -1500, W + 2000, H + 1500))
+    info = set_fn(mc, spec)
+    mid_pic = rec.finishRecordingAsPicture()
+    if info is None:
+        info = {}
+
+    far_fn = info.get("far_fn")
+    if callable(far_fn):
+        far_fn(c)
+        c.saveLayer(None, None)
+        c.drawPicture(mid_pic)
+        c.restore()
+    else:
+        c.drawPicture(mid_pic)
+
+    occluders = info.get("occluders") or []
+    for _, draw_fn in sorted(occluders, key=lambda item: float(item[0])):
+        draw_fn(c)
+
+    fg_fn = info.get("fg_fn")
+    if callable(fg_fn):
+        fg_fn(c)
+
+    flat_info = dict(info)
+    flat_info["far_fn"] = None
+    flat_info["occluders"] = []
+    flat_info["fg_fn"] = None
+    return flat_info
 
 
 def actor_sort_y(actor) -> float:
