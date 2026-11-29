@@ -1,0 +1,726 @@
+{
+  "title": "Nếu Trọng Lực Nghiêng 45 Độ",
+  "template": "story",
+  "mood": "mystery",
+  "cast": {
+    "minh": {
+      "skin": "tan",
+      "outfit": "hoodie",
+      "color": "#58B89C",
+      "hair": "short",
+      "hair_col": "#1E1D24"
+    },
+    "lan": {
+      "skin": "fair",
+      "outfit": "sweater",
+      "color": "#E2A83B",
+      "hair": "bun",
+      "hair_col": "#6E473B"
+    },
+    "ong_hai": {
+      "skin": "olive",
+      "outfit": "suit",
+      "color": "#354866",
+      "shirt": "#DCE3EC",
+      "tie": "none",
+      "hair": "short",
+      "hair_col": "#B9B8C0",
+      "moustache": true,
+      "hat": "cap",
+      "hat_col": "#28354D"
+    }
+  },
+  "shots": [
+    {
+      "kind": "skyline",
+      "s": [0],
+      "time": "day",
+      "tag": "THÀNH PHỐ · 07:00"
+    },
+    {
+      "kind": "coffee_slide",
+      "s": [1, 2],
+      "mode": "slide",
+      "slide_at": "trượt",
+      "time": "day",
+      "wall": "cream",
+      "tag": "CĂN HỘ TẦNG BA",
+      "chars": [
+        {
+          "id": "minh",
+          "x": 1180,
+          "face": -0.8,
+          "emotion": "calm",
+          "pose": "present_left",
+          "beats": [
+            {"at": "trượt", "emotion": "shocked", "pose": "stressed"}
+          ]
+        }
+      ],
+      "sfx": [{"name": "whoosh", "at": "trượt"}]
+    },
+    {
+      "kind": "coffee_slide",
+      "s": [3],
+      "mode": "stream_closeup",
+      "time": "day",
+      "wall": "cream",
+      "lower_third": {"name": "MINH", "sub": "KỸ SƯ ĐÔ THỊ", "at": 0.2},
+      "chars": [
+        {
+          "id": "minh",
+          "x": 1460,
+          "s": 1.05,
+          "face": -0.85,
+          "emotion": "shocked",
+          "pose": "think"
+        }
+      ]
+    },
+    {
+      "kind": "coffee_slide",
+      "s": [4],
+      "mode": "window_look",
+      "time": "day",
+      "wall": "cream",
+      "chars": [
+        {
+          "id": "minh",
+          "x": 1480,
+          "face": 0.5,
+          "view": "back",
+          "emotion": "worried",
+          "pose": "idle"
+        }
+      ]
+    },
+    {
+      "kind": "street_tilt",
+      "s": [5, 6],
+      "mode": "overview_tilt",
+      "shop": "TIỆM BÁNH",
+      "time": "day",
+      "tag": "PHỐ TRUNG TÂM",
+      "chars": [
+        {
+          "id": "minh",
+          "x": 300,
+          "s": 0.78,
+          "face": 0.85,
+          "emotion": "thinking",
+          "pose": "explain",
+          "beats": [
+            {"at": "nghiêng", "emotion": "shocked", "pose": "point"}
+          ]
+        }
+      ]
+    },
+    {
+      "kind": "street_tilt",
+      "s": [7],
+      "mode": "bus_slide",
+      "shop": "TIỆM BÁNH",
+      "time": "day",
+      "chars": [
+        {
+          "id": "minh",
+          "x": 220,
+          "s": 0.58,
+          "face": 0.9,
+          "emotion": "shocked",
+          "pose": "stressed",
+          "beats": [
+            {"at": "lao", "emotion": "nervous", "pose": "facepalm"}
+          ]
+        }
+      ],
+      "sfx": [{"name": "whoosh", "at": "trượt"}]
+    },
+    {
+      "kind": "street_tilt",
+      "s": [8],
+      "mode": "carts_roll",
+      "shop": "TIỆM BÁNH",
+      "time": "day",
+      "chars": [
+        {
+          "id": "minh",
+          "x": 240,
+          "s": 0.68,
+          "face": 0.9,
+          "emotion": "shocked",
+          "pose": "point"
+        }
+      ],
+      "sfx": [{"name": "thud", "at": "va"}]
+    },
+    {
+      "kind": "title",
+      "text": "CHƯƠNG MỘT",
+      "sub": "ĐƯỜNG PHỐ THÀNH CẦU TRƯỢT",
+      "hold": 1.6
+    },
+    {
+      "kind": "street_tilt",
+      "s": [9, 10],
+      "mode": "wall_walk",
+      "shop": "TIỆM BÁNH",
+      "time": "day",
+      "chars": [
+        {
+          "id": "minh",
+          "emotion": "nervous",
+          "walk": [620, 1180],
+          "beats": [
+            {"at": "lan", "emotion": "stressed", "pose": "point"}
+          ]
+        }
+      ]
+    },
+    {
+      "kind": "street_tilt",
+      "s": [11, 12],
+      "mode": "lan_bakery",
+      "shop": "TIỆM BÁNH",
+      "time": "day",
+      "chars": [
+        {
+          "id": "minh",
+          "x": 540,
+          "face": 0.8,
+          "emotion": "worried",
+          "pose": "present",
+          "beats": [
+            {"at": "gió", "emotion": "nervous", "pose": "explain"}
+          ]
+        },
+        {
+          "id": "lan",
+          "x": 1220,
+          "face": -0.8,
+          "emotion": "stressed",
+          "pose": "hold",
+          "beats": [
+            {"at": "gió", "emotion": "nervous", "pose": "stressed"}
+          ]
+        }
+      ],
+      "lower_third": {"name": "CHỊ LAN", "sub": "CHỦ TIỆM BÁNH", "at": "Lan"}
+    },
+    {
+      "kind": "wide",
+      "s": [13],
+      "set": "workshop",
+      "time": "day",
+      "tag": "XƯỞNG SỬA CHỮA",
+      "chars": [
+        {
+          "id": "minh",
+          "x": 860,
+          "face": 0.6,
+          "emotion": "thinking",
+          "pose": "explain",
+          "enter": "left"
+        }
+      ]
+    },
+    {
+      "kind": "tool_drawer",
+      "s": [14],
+      "who": "minh",
+      "open_at": "mở",
+      "grab_at": "móc"
+    },
+    {
+      "kind": "street_tilt",
+      "s": [15],
+      "mode": "rope_bridge",
+      "shop": "TIỆM BÁNH",
+      "time": "day",
+      "chars": [
+        {
+          "id": "minh",
+          "x": 680,
+          "face": 0.7,
+          "emotion": "confident",
+          "pose": "present"
+        },
+        {
+          "id": "lan",
+          "x": 1160,
+          "face": -0.7,
+          "emotion": "calm",
+          "pose": "hold"
+        }
+      ]
+    },
+    {
+      "kind": "closeup",
+      "s": [16],
+      "who": "minh",
+      "side": "left",
+      "set": "street",
+      "shop": "TIỆM BÁNH",
+      "time": "day",
+      "emotion": "shocked",
+      "pose": "stressed",
+      "beats": [
+        {"at": "tái", "emotion": "worried", "pose": "facepalm"}
+      ]
+    },
+    {
+      "kind": "water_wall",
+      "s": [17, 18],
+      "surging": false,
+      "time": "day",
+      "tag": "RÌA ĐÔNG THÀNH PHỐ",
+      "chars": [
+        {
+          "id": "minh",
+          "x": 380,
+          "face": 0.9,
+          "emotion": "shocked",
+          "pose": "point",
+          "beats": [
+            {"at": "bức", "emotion": "nervous", "pose": "stressed"}
+          ]
+        },
+        {
+          "id": "lan",
+          "x": 620,
+          "face": 0.85,
+          "emotion": "worried",
+          "pose": "stressed"
+        }
+      ]
+    },
+    {
+      "kind": "title",
+      "text": "CHƯƠNG HAI",
+      "sub": "NƠI MỌI THỨ DỒN VỀ",
+      "hold": 1.6
+    },
+    {
+      "kind": "walk",
+      "s": [19, 20],
+      "set": "street",
+      "shop": "TIỆM BÁNH",
+      "time": "day",
+      "chars": [
+        {
+          "id": "minh",
+          "emotion": "confident",
+          "walk": [220, 1280],
+          "beats": [
+            {"at": "ga", "emotion": "worried", "pose": "point"}
+          ]
+        },
+        {
+          "id": "lan",
+          "emotion": "worried",
+          "walk": [480, 1520]
+        }
+      ]
+    },
+    {
+      "kind": "wide",
+      "s": [21],
+      "set": "station",
+      "sign": "GA ĐÔNG",
+      "time": "day",
+      "tag": "GA TÀU PHÍA ĐÔNG",
+      "chars": [
+        {
+          "id": "ong_hai",
+          "x": 1220,
+          "face": -0.7,
+          "emotion": "stressed",
+          "pose": "push",
+          "beats": [
+            {"at": "sắt", "emotion": "angry", "pose": "stressed"}
+          ]
+        },
+        {
+          "id": "minh",
+          "x": 580,
+          "face": 0.8,
+          "emotion": "worried",
+          "pose": "explain"
+        },
+        {
+          "id": "lan",
+          "x": 380,
+          "face": 0.7,
+          "emotion": "nervous",
+          "pose": "idle"
+        }
+      ]
+    },
+    {
+      "kind": "closeup",
+      "s": [22],
+      "who": "ong_hai",
+      "side": "right",
+      "set": "station",
+      "sign": "GA ĐÔNG",
+      "time": "day",
+      "emotion": "angry",
+      "pose": "stressed",
+      "lower_third": {"name": "ÔNG HAI", "sub": "BẢO VỆ NHÀ GA", "at": 0.2}
+    },
+    {
+      "kind": "wide",
+      "s": [23],
+      "set": "station_room",
+      "time": "day",
+      "chars": [
+        {
+          "id": "minh",
+          "x": 860,
+          "face": 0.6,
+          "posture": "kneel",
+          "emotion": "thinking",
+          "pose": "hold"
+        }
+      ],
+      "interactions": [
+        {"type": "place", "who": "minh", "anchor": "floor_center", "item": "book", "at": "đặt"}
+      ]
+    },
+    {
+      "kind": "pocket_watch",
+      "s": [24, 25],
+      "set": "station_room",
+      "time": "day",
+      "mode": "tilt_up",
+      "at": "đứng"
+    },
+    {
+      "kind": "closeup",
+      "s": [26],
+      "who": "minh",
+      "side": "right",
+      "set": "station_room",
+      "time": "day",
+      "emotion": "nervous",
+      "pose": "think",
+      "beats": [
+        {"at": "dần", "emotion": "shocked", "pose": "stressed"}
+      ],
+      "sfx": [{"name": "tick", "at": "rung"}]
+    },
+    {
+      "kind": "closeup",
+      "s": [27, 28],
+      "who": "ong_hai",
+      "side": "left",
+      "set": "station",
+      "sign": "GA ĐÔNG",
+      "time": "day",
+      "emotion": "worried",
+      "pose": "explain",
+      "beats": [
+        {"at": "đứng", "emotion": "shocked", "pose": "stressed"}
+      ]
+    },
+    {
+      "kind": "title",
+      "text": "CHƯƠNG BA",
+      "sub": "KHI TRỌNG LỰC ĐỔI CHIỀU",
+      "hold": 1.6
+    },
+    {
+      "kind": "water_wall",
+      "s": [29, 30],
+      "surging": true,
+      "time": "day",
+      "chars": [
+        {
+          "id": "minh",
+          "x": 360,
+          "face": 0.9,
+          "emotion": "shocked",
+          "pose": "point",
+          "beats": [
+            {"at": "tràn", "emotion": "nervous", "pose": "stressed"}
+          ]
+        },
+        {
+          "id": "lan",
+          "x": 580,
+          "face": 0.85,
+          "emotion": "nervous",
+          "pose": "stressed"
+        }
+      ],
+      "sfx": [{"name": "boom", "at": "ào"}]
+    },
+    {
+      "kind": "wide",
+      "s": [31, 32],
+      "set": "station",
+      "sign": "GA ĐÔNG",
+      "time": "day",
+      "chars": [
+        {
+          "id": "ong_hai",
+          "x": 1240,
+          "face": -0.7,
+          "emotion": "stressed",
+          "pose": "point"
+        },
+        {
+          "id": "minh",
+          "x": 760,
+          "face": 0.8,
+          "emotion": "confident",
+          "pose": "push",
+          "beats": [
+            {"at": "chốt", "emotion": "stressed", "pose": "push"}
+          ]
+        }
+      ],
+      "interactions": [
+        {"type": "work", "who": "minh", "anchor": "sign", "tool": "screwdriver"}
+      ]
+    },
+    {
+      "kind": "closeup",
+      "s": [33],
+      "who": "lan",
+      "side": "left",
+      "set": "station",
+      "sign": "GA ĐÔNG",
+      "time": "day",
+      "emotion": "worried",
+      "pose": "hold",
+      "beats": [
+        {"at": "buộc", "emotion": "confident", "pose": "present"}
+      ]
+    },
+    {
+      "kind": "wide",
+      "s": [34],
+      "set": "station",
+      "sign": "GA ĐÔNG",
+      "time": "day",
+      "chars": [
+        {
+          "id": "lan",
+          "x": 560,
+          "face": 0.8,
+          "emotion": "worried",
+          "pose": "hold"
+        },
+        {
+          "id": "ong_hai",
+          "x": 960,
+          "face": -0.6,
+          "emotion": "confident",
+          "pose": "hold"
+        },
+        {
+          "id": "minh",
+          "x": 1340,
+          "face": -0.5,
+          "emotion": "stressed",
+          "pose": "push"
+        }
+      ],
+      "interactions": [
+        {"type": "shoulder_touch", "from": "ong_hai", "to": "minh", "at": "nối"}
+      ]
+    },
+    {
+      "kind": "wide",
+      "s": [35, 36],
+      "set": "rooftop",
+      "time": "dusk",
+      "tag": "MÁI NHÀ GA · HOÀNG HÔN",
+      "chars": [
+        {
+          "id": "minh",
+          "x": 620,
+          "face": 0.6,
+          "view": "back",
+          "emotion": "shocked",
+          "pose": "idle",
+          "beats": [
+            {"at": "xoay", "emotion": "worried", "pose": "point"}
+          ]
+        },
+        {
+          "id": "lan",
+          "x": 920,
+          "face": 0.5,
+          "view": "back",
+          "emotion": "worried",
+          "pose": "idle"
+        },
+        {
+          "id": "ong_hai",
+          "x": 1220,
+          "face": -0.5,
+          "view": "back",
+          "emotion": "nervous",
+          "pose": "idle"
+        }
+      ]
+    },
+    {
+      "kind": "tilted_city",
+      "s": [37, 38],
+      "time": "dusk"
+    },
+    {
+      "kind": "pocket_watch",
+      "s": [39, 40],
+      "set": "rooftop",
+      "time": "dusk",
+      "mode": "snap_back",
+      "shake_at": "rung",
+      "at": "rũ",
+      "sfx": [{"name": "boom", "at": "rung"}, {"name": "ding", "at": "rũ"}]
+    },
+    {
+      "kind": "wide",
+      "s": [41, 42],
+      "set": "street",
+      "shop": "TIỆM BÁNH",
+      "time": "dusk",
+      "chars": [
+        {
+          "id": "minh",
+          "x": 600,
+          "face": 0.8,
+          "emotion": "shocked",
+          "pose": "facepalm",
+          "beats": [
+            {"at": "rơi", "emotion": "nervous", "pose": "stressed"}
+          ]
+        },
+        {
+          "id": "lan",
+          "x": 1180,
+          "face": -0.8,
+          "emotion": "shocked",
+          "pose": "stressed"
+        }
+      ],
+      "sfx": [{"name": "thud", "at": "rơi"}]
+    },
+    {
+      "kind": "wide",
+      "s": [43, 44],
+      "set": "rooftop",
+      "time": "dusk",
+      "chars": [
+        {
+          "id": "minh",
+          "x": 580,
+          "face": 0.6,
+          "posture": "sit",
+          "emotion": "calm",
+          "pose": "idle",
+          "beats": [
+            {"at": "thở", "emotion": "happy", "pose": "pockets"}
+          ]
+        },
+        {
+          "id": "lan",
+          "x": 960,
+          "face": 0.0,
+          "posture": "sit",
+          "emotion": "happy",
+          "pose": "idle"
+        },
+        {
+          "id": "ong_hai",
+          "x": 1340,
+          "face": -0.6,
+          "posture": "sit",
+          "emotion": "smile",
+          "pose": "idle"
+        }
+      ]
+    },
+    {
+      "kind": "closeup",
+      "s": [45],
+      "who": "lan",
+      "side": "right",
+      "set": "street",
+      "shop": "TIỆM BÁNH",
+      "time": "dusk",
+      "emotion": "happy",
+      "pose": "celebrate"
+    },
+    {
+      "kind": "street_tilt",
+      "s": [46],
+      "mode": "aftermath",
+      "shop": "TIỆM BÁNH",
+      "time": "dusk",
+      "chars": [
+        {
+          "id": "minh",
+          "x": 620,
+          "face": 0.7,
+          "emotion": "happy",
+          "pose": "point",
+          "beats": [
+            {"at": "giỏ", "emotion": "excited", "pose": "celebrate"}
+          ]
+        },
+        {
+          "id": "lan",
+          "x": 1020,
+          "face": -0.4,
+          "emotion": "smile",
+          "pose": "celebrate"
+        },
+        {
+          "id": "ong_hai",
+          "x": 1380,
+          "face": -0.7,
+          "emotion": "happy",
+          "pose": "pockets"
+        }
+      ]
+    },
+    {
+      "kind": "wide",
+      "s": [47],
+      "set": "rooftop",
+      "time": "dusk",
+      "chars": [
+        {
+          "id": "minh",
+          "x": 620,
+          "face": 0.5,
+          "emotion": "smile",
+          "pose": "pockets"
+        },
+        {
+          "id": "lan",
+          "x": 960,
+          "face": 0.0,
+          "emotion": "happy",
+          "pose": "wave"
+        },
+        {
+          "id": "ong_hai",
+          "x": 1300,
+          "face": -0.5,
+          "emotion": "calm",
+          "pose": "tiphat"
+        }
+      ],
+      "polaroid": {
+        "at": "không",
+        "who": "minh",
+        "caption": "BUỔI SÁNG NGHIÊNG 45 ĐỘ"
+      }
+    }
+  ]
+}

@@ -1,0 +1,171 @@
+{
+  "title": "Demo_Nang_Cap_Engine",
+  "template": "essay",
+  "mood": "mystery",
+  "cast": {
+    "minh": {
+      "skin": "fair",
+      "outfit": "sweater",
+      "color": "#3F6A8A",
+      "hair": "short",
+      "hair_col": "#24242C"
+    },
+    "lan": {
+      "skin": "light",
+      "outfit": "tshirt",
+      "color": "#C76D52",
+      "hair": "bun",
+      "hair_col": "#24242C"
+    }
+  },
+  "shots": [
+    {
+      "kind": "skyline",
+      "s": [0],
+      "time": "night",
+      "tag": "00:00 · CHẬM 10%",
+      "cam": "dramatic_zoom"
+    },
+    {
+      "kind": "walk",
+      "set": "street",
+      "shop": "TIỆM BÁNH",
+      "s": [1],
+      "time": "night",
+      "chars": [
+        {
+          "id": "minh",
+          "emotion": "thinking",
+          "beats": [
+            {"at": "điện thoại", "emotion": "confused"}
+          ]
+        }
+      ]
+    },
+    {
+      "kind": "medium",
+      "set": "home",
+      "s": [2, 3],
+      "time": "night",
+      "who": "minh",
+      "side": "left",
+      "talk": true,
+      "emotion": "thinking",
+      "pose": "explain",
+      "cam": "push_in",
+      "beats": [
+        {"at": "Mặt Trời", "pose": "point", "emotion": "confident"}
+      ]
+    },
+    {
+      "kind": "closeup",
+      "set": "home",
+      "s": [4],
+      "time": "night",
+      "who": "minh",
+      "side": "right",
+      "talk": true,
+      "emotion": "confused",
+      "pose": "think",
+      "cam": "push_in",
+      "beats": [
+        {"at": "thời gian", "pose": "explain", "emotion": "confident"}
+      ]
+    },
+    {
+      "kind": "wide",
+      "set": "home",
+      "s": [5, 6],
+      "time": "night",
+      "cam": "pull_out",
+      "chars": [
+        {
+          "id": "minh",
+          "x": 620,
+          "face": 0.6,
+          "talk": true,
+          "emotion": "happy",
+          "pose": "shrug",
+          "beats": [
+            {"at": "ngủ", "walk_to": 1220, "dur": 1.8, "emotion": "relieved", "pose": "wave"}
+          ]
+        }
+      ]
+    },
+    {
+      "kind": "medium",
+      "set": "home",
+      "s": [7],
+      "time": "day",
+      "who": "minh",
+      "side": "center",
+      "emotion": "calm",
+      "pose": "think",
+      "cam": "dramatic_zoom",
+      "beats": [
+        {"at": "bất thường", "emotion": "worried", "pose": "shrug"}
+      ]
+    },
+    {
+      "kind": "wide",
+      "set": "home",
+      "s": [8, 9],
+      "time": "day",
+      "tag": "06:00 SÁNG · NGÀY 1",
+      "chars": [
+        {
+          "id": "minh",
+          "x": 860,
+          "enter": "left",
+          "face": 0.75,
+          "emotion": "shocked",
+          "pose": "idle",
+          "beats": [
+            {"at": "khựng", "pose": "facepalm", "emotion": "stressed"}
+          ]
+        }
+      ],
+      "sfx": [
+        {"name": "ding", "at": "reo"}
+      ]
+    },
+    {
+      "kind": "closeup",
+      "set": "home",
+      "s": [10],
+      "time": "day",
+      "who": "minh",
+      "side": "left",
+      "emotion": "stressed",
+      "pose": "stressed",
+      "cam": {
+        "keys": [
+          {"at": 0.0, "z": 1.0, "x": 960, "y": 540, "rot": 0.0},
+          {"at": 0.55, "z": 1.18, "x": 880, "y": 490, "rot": 0.0},
+          {"at": 1.0, "z": 1.28, "x": 860, "y": 475, "rot": 0.0}
+        ]
+      }
+    },
+    {
+      "kind": "walk",
+      "set": "street",
+      "shop": "CÀ PHÊ",
+      "s": [11, 12],
+      "time": "day",
+      "chars": [
+        {
+          "id": "minh",
+          "emotion": "worried",
+          "talk": true
+        },
+        {
+          "id": "lan",
+          "emotion": "shocked",
+          "beats": [
+            {"at": "sáu giờ", "emotion": "stressed", "pose": "shrug"}
+          ]
+        }
+      ]
+    }
+  ]
+}

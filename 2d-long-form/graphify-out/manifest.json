@@ -1,0 +1,140 @@
+{
+  "engine/__init__.py": {
+    "mtime": 1794747972.0,
+    "seen": 1795896789.6551645,
+    "ast_hash": "d41d8cd98f00b204e9800998ecf8427e",
+    "semantic_hash": "d41d8cd98f00b204e9800998ecf8427e"
+  },
+  "engine/__main__.py": {
+    "mtime": 1795797454.34473,
+    "seen": 1795896789.6551645,
+    "ast_hash": "c191ac974b67d72269a659bc32acae9c",
+    "semantic_hash": "c191ac974b67d72269a659bc32acae9c"
+  },
+  "engine/audio.py": {
+    "mtime": 1794750374.0,
+    "seen": 1795896789.6551645,
+    "ast_hash": "1e8c061413f6a65ac302ff0da93c9009",
+    "semantic_hash": "1e8c061413f6a65ac302ff0da93c9009"
+  },
+  "engine/fx.py": {
+    "mtime": 1794747582.0,
+    "seen": 1795896789.6551645,
+    "ast_hash": "6a274a80019d4ee3db1d3644ddaa5e11",
+    "semantic_hash": "6a274a80019d4ee3db1d3644ddaa5e11"
+  },
+  "engine/kit.py": {
+    "mtime": 1795889965.255769,
+    "seen": 1795896789.6551645,
+    "ast_hash": "d3d862e6536b4a9f4ce5618bc7561335",
+    "semantic_hash": "d3d862e6536b4a9f4ce5618bc7561335"
+  },
+  "engine/letter_scenes.py": {
+    "mtime": 1795890840.3124764,
+    "seen": 1795896789.6551645,
+    "ast_hash": "36e7ac972761c22f79981162a4cb4a9d",
+    "semantic_hash": "36e7ac972761c22f79981162a4cb4a9d"
+  },
+  "engine/props.py": {
+    "mtime": 1795892576.845529,
+    "seen": 1795896789.6551645,
+    "ast_hash": "c924f2dcc395cab4a3f5709131948873",
+    "semantic_hash": "c924f2dcc395cab4a3f5709131948873"
+  },
+  "engine/render.py": {
+    "mtime": 1795858167.6247773,
+    "seen": 1795896789.6551645,
+    "ast_hash": "8323dda0a6ac63eca366fdba65fd8914",
+    "semantic_hash": "8323dda0a6ac63eca366fdba65fd8914"
+  },
+  "engine/sets.py": {
+    "mtime": 1795892369.2207692,
+    "seen": 1795896789.6551645,
+    "ast_hash": "4293593a96d6b97739fbab34fc54631b",
+    "semantic_hash": "4293593a96d6b97739fbab34fc54631b"
+  },
+  "engine/shots.py": {
+    "mtime": 1795892188.315334,
+    "seen": 1795896789.6551645,
+    "ast_hash": "0b74f3067b2517a2434404a92cc8f528",
+    "semantic_hash": "0b74f3067b2517a2434404a92cc8f528"
+  },
+  "engine/timeline.py": {
+    "mtime": 1795892370.109128,
+    "seen": 1795896789.6551645,
+    "ast_hash": "39b343bb56122937d7af5ccfb444c86c",
+    "semantic_hash": "39b343bb56122937d7af5ccfb444c86c"
+  },
+  "engine/timing.py": {
+    "mtime": 1795860203.9329338,
+    "seen": 1795896789.6551645,
+    "ast_hash": "8893dfa66c4a304c7a70c9ba3fc2dbd0",
+    "semantic_hash": "8893dfa66c4a304c7a70c9ba3fc2dbd0"
+  },
+  "examples/marshmallow/story.json": {
+    "mtime": 1794748550.0,
+    "seen": 1795896789.6551645,
+    "ast_hash": "c271e399a405810b25ff86b9f9917741",
+    "semantic_hash": "c271e399a405810b25ff86b9f9917741"
+  },
+  "scripts/preview_sets.py": {
+    "mtime": 1795858167.9112837,
+    "seen": 1795896789.6551645,
+    "ast_hash": "717d7132299f37667c781d7801984fcd",
+    "semantic_hash": "717d7132299f37667c781d7801984fcd"
+  },
+  "scripts/setup.sh": {
+    "mtime": 1794905652.0,
+    "seen": 1795896789.6551645,
+    "ast_hash": "8d07667b8cc13476a614482d640244ba",
+    "semantic_hash": "8d07667b8cc13476a614482d640244ba"
+  },
+  "CREDITS.md": {
+    "mtime": 1794905152.0,
+    "seen": 1795896789.6551645,
+    "ast_hash": "42b885e375bafee4188c37f5429349e2",
+    "semantic_hash": "42b885e375bafee4188c37f5429349e2"
+  },
+  "SKILL.md": {
+    "mtime": 1795892516.9525661,
+    "seen": 1795896789.6551645,
+    "ast_hash": "d11fecd95679c3e209fcc693aa1b4825",
+    "semantic_hash": "d11fecd95679c3e209fcc693aa1b4825"
+  },
+  "examples/marshmallow/README.md": {
+    "mtime": 1794748558.0,
+    "seen": 1795896789.6551645,
+    "ast_hash": "a1b61ff29efe0711f76ecfc605cbff8a",
+    "semantic_hash": "a1b61ff29efe0711f76ecfc605cbff8a"
+  },
+  "examples/marshmallow/script.txt": {
+    "mtime": 1794748550.0,
+    "seen": 1795896789.6551645,
+    "ast_hash": "28e8fc2dcec7298c34e3066491c1848b",
+    "semantic_hash": "28e8fc2dcec7298c34e3066491c1848b"
+  },
+  "fonts/LICENSE-Apache.txt": {
+    "mtime": 1794748042.0,
+    "seen": 1795896789.6551645,
+    "ast_hash": "3b83ef96387f14655fc854ddc3c6bd57",
+    "semantic_hash": "3b83ef96387f14655fc854ddc3c6bd57"
+  },
+  "fonts/OFL.txt": {
+    "mtime": 1794748042.0,
+    "seen": 1795896789.6551645,
+    "ast_hash": "23a4f22cbec219d0d807aa43759f3f15",
+    "semantic_hash": "23a4f22cbec219d0d807aa43759f3f15"
+  },
+  "references/ideas-and-scripts.md": {
+    "mtime": 1795858902.1493626,
+    "seen": 1795896789.6551645,
+    "ast_hash": "3079b2e5f43cc73a39d5fd518eed9130",
+    "semantic_hash": "3079b2e5f43cc73a39d5fd518eed9130"
+  },
+  "references/story-format.md": {
+    "mtime": 1795892579.9429183,
+    "seen": 1795896789.6551645,
+    "ast_hash": "782c9fd409dcd9aa20b4642695601d56",
+    "semantic_hash": "782c9fd409dcd9aa20b4642695601d56"
+  }
+}

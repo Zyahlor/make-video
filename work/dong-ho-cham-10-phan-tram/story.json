@@ -1,0 +1,514 @@
+{
+  "title": "Dong Ho Cham 10 Phan Tram",
+  "template": "essay",
+  "mood": "mystery",
+  "cast": {
+    "minh": {
+      "skin": "fair",
+      "outfit": "sweater",
+      "color": "#3F6A8A",
+      "hair": "short",
+      "hair_col": "#24242C"
+    },
+    "lan": {
+      "skin": "light",
+      "outfit": "tshirt",
+      "color": "#C76D52",
+      "hair": "bun",
+      "hair_col": "#24242C"
+    },
+    "bac_tai": {
+      "skin": "tan",
+      "outfit": "suit",
+      "color": "#525D6E",
+      "hair": "short",
+      "hair_col": "#555B66",
+      "glasses": true
+    }
+  },
+  "shots": [
+    {
+      "kind": "skyline",
+      "s": [0],
+      "time": "night",
+      "tag": "00:00 · CHẬM 10%"
+    },
+    {
+      "kind": "icon",
+      "s": [1],
+      "icons": [
+        {"name": "clock", "label": "ĐỒNG HỒ", "at": 0},
+        {"name": "phone", "label": "ĐIỆN THOẠI", "at": "điện thoại"}
+      ]
+    },
+    {
+      "kind": "wide",
+      "set": "sketch_space",
+      "s": [2, 3],
+      "time": "night",
+      "chars": [
+        {
+          "id": "minh",
+          "x": 640,
+          "face": 0.7,
+          "emotion": "thinking",
+          "pose": "explain",
+          "beats": [
+            {"at": "Mặt Trời", "pose": "point", "emotion": "calm"}
+          ]
+        }
+      ],
+      "props": [
+        {"icon": "clock", "x": 1320, "y": 520, "s": 0.85, "at": 0}
+      ]
+    },
+    {
+      "kind": "closeup",
+      "s": [4],
+      "who": "minh",
+      "side": "left",
+      "set": "home",
+      "time": "night",
+      "emotion": "thinking",
+      "pose": "point",
+      "beats": [
+        {"at": "thời gian", "pose": "explain", "emotion": "confident"}
+      ]
+    },
+    {
+      "kind": "wide",
+      "set": "home",
+      "s": [5, 6],
+      "time": "night",
+      "chars": [
+        {
+          "id": "minh",
+          "x": 860,
+          "face": 0.4,
+          "emotion": "smile",
+          "pose": "shrug",
+          "beats": [
+            {"at": "ngủ", "pose": "pockets", "emotion": "calm"}
+          ]
+        }
+      ],
+      "props": [
+        {"icon": "clock", "on": "sofa", "s": 0.55, "at": 0}
+      ]
+    },
+    {
+      "kind": "closeup",
+      "s": [7],
+      "who": "minh",
+      "side": "right",
+      "set": "home",
+      "time": "day",
+      "emotion": "worried",
+      "pose": "think"
+    },
+    {
+      "kind": "wide",
+      "set": "home",
+      "s": [8, 9],
+      "time": "day",
+      "tag": "06:00 SÁNG · NGÀY 1",
+      "chars": [
+        {
+          "id": "minh",
+          "x": 780,
+          "face": 0.8,
+          "emotion": "shocked",
+          "pose": "idle",
+          "beats": [
+            {"at": "khựng", "pose": "facepalm", "emotion": "shocked"}
+          ]
+        }
+      ],
+      "sfx": [
+        {"name": "ding", "at": "reo"}
+      ]
+    },
+    {
+      "kind": "wide",
+      "set": "keeper_house",
+      "s": [10],
+      "time": "day",
+      "chars": [
+        {"id": "minh", "x": 960, "face": 0.5, "view": "back", "emotion": "thinking", "pose": "idle"}
+      ]
+    },
+    {
+      "kind": "icon",
+      "s": [11, 12],
+      "icons": [
+        {"name": "phone", "label": "06:01", "at": 0}
+      ],
+      "chars": [
+        {"id": "minh", "x": 540, "face": 0.8, "emotion": "worried", "pose": "think"}
+      ]
+    },
+    {
+      "kind": "icon",
+      "s": [13, 14],
+      "icons": [
+        {"name": "laptop", "top": "06:01", "text": "CẢ THẾ GIỚI", "at": 0},
+        {"name": "clock", "label": "06:01", "at": "đồng hồ"}
+      ]
+    },
+    {
+      "kind": "title",
+      "text": "THỨ GÃY TRƯỚC CON NGƯỜI",
+      "sub": "CHƯƠNG 2",
+      "hold": 1.5
+    },
+    {
+      "kind": "skyline",
+      "s": [15, 16],
+      "time": "day",
+      "tag": "VÀI TIẾNG SAU"
+    },
+    {
+      "kind": "map",
+      "s": [17, 18],
+      "places": [
+        {"name": "VỆ TINH", "x": 480, "y": 320},
+        {"name": "ĐIỆN THOẠI", "x": 1420, "y": 720}
+      ],
+      "vehicle": "plane",
+      "at": "bản đồ"
+    },
+    {
+      "kind": "icon",
+      "s": [19],
+      "icons": [
+        {"name": "target", "label": "TÍN HIỆU ÁNH SÁNG", "at": 0},
+        {"name": "phone", "label": "ĐỊNH VỊ", "at": "điện thoại"}
+      ]
+    },
+    {
+      "kind": "list",
+      "s": [20],
+      "number": 1,
+      "text": "SAI 1/1.000.000 GIÂY = LỆCH 300M",
+      "who": "minh",
+      "emotion": "shocked",
+      "badge": "#D56842"
+    },
+    {
+      "kind": "wide",
+      "set": "cafe",
+      "menu": "CÀ PHÊ",
+      "s": [21],
+      "time": "day",
+      "chars": [
+        {
+          "id": "minh",
+          "x": 760,
+          "posture": "sit",
+          "seat": "table_left",
+          "face": 0.7,
+          "emotion": "worried",
+          "pose": "think",
+          "beats": [
+            {"at": "giữa sông", "pose": "shrug", "emotion": "shocked"}
+          ]
+        },
+        {"id": "lan", "x": 1240, "posture": "sit", "seat": "table_right", "face": -0.7, "emotion": "calm", "pose": "idle"}
+      ]
+    },
+    {
+      "kind": "wide",
+      "set": "port",
+      "s": [22],
+      "time": "day",
+      "chars": [
+        {"id": "bac_tai", "x": 860, "face": 0.4, "emotion": "stressed", "pose": "shrug"}
+      ],
+      "props": [
+        {"icon": "warning", "x": 1350, "y": 460, "s": 0.7, "at": "mất"}
+      ]
+    },
+    {
+      "kind": "closeup",
+      "s": [23],
+      "who": "minh",
+      "side": "left",
+      "set": "office",
+      "calendar": "THÁNG 5",
+      "time": "day",
+      "emotion": "thinking",
+      "pose": "point"
+    },
+    {
+      "kind": "wide",
+      "set": "office",
+      "calendar": "THÁNG 5",
+      "s": [24],
+      "time": "day",
+      "chars": [
+        {
+          "id": "bac_tai",
+          "x": 720,
+          "face": 0.8,
+          "emotion": "worried",
+          "pose": "explain",
+          "beats": [
+            {"at": "giao dịch", "pose": "point", "emotion": "stressed"}
+          ]
+        },
+        {"id": "lan", "x": 1220, "face": -0.7, "emotion": "thinking", "pose": "think"}
+      ],
+      "props": [
+        {"icon": "laptop", "on": "desk", "s": 0.65, "at": 0}
+      ]
+    },
+    {
+      "kind": "icon",
+      "s": [25],
+      "icons": [
+        {"name": "laptop", "top": "DỮ LIỆU", "text": "CHỒNG CHÉO", "at": 0},
+        {"name": "warning", "label": "LỆCH XUNG NHỊP", "at": "xung nhịp"}
+      ]
+    },
+    {
+      "kind": "wide",
+      "set": "factory",
+      "s": [26],
+      "time": "day",
+      "chars": [
+        {
+          "id": "bac_tai",
+          "x": 920,
+          "face": -0.4,
+          "emotion": "worried",
+          "pose": "stressed",
+          "beats": [
+            {"at": "đồng bộ", "pose": "facepalm", "emotion": "shocked"}
+          ]
+        }
+      ],
+      "props": [
+        {"icon": "warning", "x": 1380, "y": 460, "s": 0.7, "at": "đồng bộ"}
+      ]
+    },
+    {
+      "kind": "title",
+      "text": "NGÀY THỨ NĂM",
+      "sub": "CHƯƠNG 3",
+      "hold": 1.5
+    },
+    {
+      "kind": "walk",
+      "set": "street",
+      "shop": "TIỆM BÁNH",
+      "s": [27, 28],
+      "time": "dusk",
+      "chars": [
+        {"id": "minh", "emotion": "thinking"}
+      ]
+    },
+    {
+      "kind": "icon",
+      "s": [29, 30],
+      "icons": [
+        {"name": "clock", "label": "21 GIỜ 36 PHÚT", "at": 0},
+        {"name": "hourglass", "label": "CHẬM 10%", "at": "chậm"}
+      ]
+    },
+    {
+      "kind": "list",
+      "s": [31],
+      "number": 2,
+      "text": "MỖI NGÀY TRỄ 2 GIỜ 24 PHÚT",
+      "who": "minh",
+      "emotion": "thinking",
+      "badge": "#3F6A8A"
+    },
+    {
+      "kind": "list",
+      "s": [32],
+      "number": 5,
+      "text": "SAU 5 NGÀY: TRỄ TRÒN 12 TIẾNG",
+      "who": "minh",
+      "emotion": "shocked",
+      "badge": "#C74B4B"
+    },
+    {
+      "kind": "wide",
+      "set": "home",
+      "s": [33, 34],
+      "time": "night",
+      "tag": "07:00 SÁNG · NGÀY 5",
+      "chars": [
+        {"id": "minh", "x": 860, "face": 0.6, "emotion": "tired", "pose": "facepalm"}
+      ],
+      "sfx": [
+        {"name": "ding", "at": "reo"}
+      ]
+    },
+    {
+      "kind": "walk",
+      "set": "street",
+      "shop": "CÀ PHÊ",
+      "s": [35, 36],
+      "time": "night",
+      "chars": [
+        {"id": "minh", "emotion": "shocked"},
+        {"id": "lan", "emotion": "worried"}
+      ]
+    },
+    {
+      "kind": "wide",
+      "set": "home",
+      "s": [37],
+      "time": "day",
+      "tag": "00:00 ĐÊM · NẮNG GẮT",
+      "chars": [
+        {"id": "minh", "x": 960, "posture": "sit", "seat": "sofa", "face": -0.5, "emotion": "tired", "pose": "stressed"}
+      ]
+    },
+    {
+      "kind": "closeup",
+      "s": [38],
+      "who": "minh",
+      "side": "left",
+      "set": "home",
+      "time": "day",
+      "emotion": "stressed",
+      "pose": "facepalm"
+    },
+    {
+      "kind": "icon",
+      "s": [39, 40],
+      "icons": [
+        {"name": "brain", "label": "NHỊP SINH HỌC", "at": 0},
+        {"name": "clock", "label": "KIM ĐỒNG HỒ", "at": "đồng hồ"}
+      ]
+    },
+    {
+      "kind": "closeup",
+      "s": [41],
+      "who": "minh",
+      "side": "right",
+      "set": "home",
+      "time": "day",
+      "emotion": "tired",
+      "pose": "shrug"
+    },
+    {
+      "kind": "wide",
+      "set": "street",
+      "shop": "TIỆM SÁCH",
+      "s": [42],
+      "time": "dusk",
+      "chars": [
+        {"id": "minh", "x": 640, "face": 0.6, "emotion": "worried", "pose": "shrug"},
+        {"id": "lan", "x": 1000, "face": -0.4, "emotion": "thinking", "pose": "think"},
+        {"id": "bac_tai", "x": 1360, "face": -0.7, "emotion": "stressed", "pose": "hips"}
+      ]
+    },
+    {
+      "kind": "versus",
+      "s": [43, 44],
+      "left": {
+        "who": "minh",
+        "title": "THEO ĐỒNG HỒ",
+        "emotion": "tired",
+        "pose": "stressed",
+        "at": 0
+      },
+      "right": {
+        "who": "lan",
+        "title": "THEO MẶT TRỜI",
+        "emotion": "calm",
+        "pose": "present",
+        "at": "vứt bỏ"
+      },
+      "colors": ["#C9D6E8", "#F4DFC8"]
+    },
+    {
+      "kind": "title",
+      "text": "BẢN HỢP ĐỒNG VÔ HÌNH",
+      "sub": "CHƯƠNG 4",
+      "hold": 1.5
+    },
+    {
+      "kind": "wide",
+      "set": "rooftop",
+      "s": [45, 46],
+      "time": "dusk",
+      "chars": [
+        {
+          "id": "minh",
+          "x": 920,
+          "face": 0.5,
+          "emotion": "calm",
+          "pose": "think",
+          "beats": [
+            {"at": "thời gian", "pose": "explain", "emotion": "confident"}
+          ]
+        }
+      ]
+    },
+    {
+      "kind": "wide",
+      "set": "cafe",
+      "menu": "CÀ PHÊ",
+      "s": [47],
+      "time": "dusk",
+      "chars": [
+        {"id": "minh", "x": 860, "posture": "sit", "seat": "table_left", "face": 0.6, "emotion": "calm", "pose": "idle"}
+      ]
+    },
+    {
+      "kind": "icon",
+      "s": [48, 49],
+      "icons": [
+        {"name": "clock", "label": "NGÔN NGỮ CHUNG", "at": 0},
+        {"name": "heart", "label": "HỢP ĐỒNG VÔ HÌNH", "at": "hợp đồng"}
+      ]
+    },
+    {
+      "kind": "wide",
+      "set": "station",
+      "sign": "GA HÀ NỘI",
+      "s": [50],
+      "time": "day",
+      "chars": [
+        {
+          "id": "minh",
+          "x": 640,
+          "face": 0.7,
+          "emotion": "happy",
+          "pose": "wave",
+          "beats": [
+            {"at": "chuyến tàu", "pose": "present", "emotion": "smile"}
+          ]
+        },
+        {"id": "lan", "x": 1020, "face": -0.4, "emotion": "smile", "pose": "idle"},
+        {"id": "bac_tai", "x": 1360, "face": -0.6, "emotion": "calm", "pose": "pockets"}
+      ]
+    },
+    {
+      "kind": "wide",
+      "set": "home",
+      "s": [51, 52],
+      "time": "night",
+      "chars": [
+        {
+          "id": "minh",
+          "x": 920,
+          "face": 0.4,
+          "emotion": "calm",
+          "pose": "think",
+          "beats": [
+            {"at": "sợi dây", "emotion": "smile", "pose": "present"}
+          ]
+        }
+      ],
+      "props": [
+        {"icon": "clock", "on": "sofa", "s": 0.65, "at": 0}
+      ]
+    }
+  ]
+}

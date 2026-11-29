@@ -1,0 +1,1090 @@
+{
+  "title": "La Thu Vong Quanh The Gioi V3",
+  "mood": "calm",
+  "cast": {
+    "an": {
+      "skin": "tan",
+      "outfit": "hoodie",
+      "color": "#D99D36",
+      "hair": "bun",
+      "hair_col": "#34251D"
+    },
+    "minh": {
+      "skin": "tan",
+      "outfit": "sweater",
+      "color": "#526477",
+      "hair": "short",
+      "hair_col": "#A9A8A3",
+      "glasses": true,
+      "beard": true
+    },
+    "hai": {
+      "skin": "light",
+      "outfit": "sweater",
+      "color": "#346A70",
+      "hair": "bald",
+      "beard": true,
+      "hair_col": "#D4D0C3"
+    },
+    "postal": {
+      "skin": "olive",
+      "outfit": "suit",
+      "color": "#4D6377",
+      "hair": "short",
+      "hat": "cap",
+      "hair_col": "#3B3029"
+    },
+    "baker": {
+      "skin": "tan",
+      "outfit": "dress",
+      "color": "#AD6B58",
+      "hair": "curly",
+      "hair_col": "#584236"
+    },
+    "lan": {
+      "skin": "tan",
+      "outfit": "dress",
+      "color": "#BB7D80",
+      "hair": "long",
+      "hair_col": "#352C2B"
+    }
+  },
+  "shots": [
+    {
+      "kind": "letter_scene",
+      "s": [
+        0
+      ],
+      "scene": "exterior",
+      "action": "",
+      "chars": [],
+      "whip": false,
+      "cam": {
+        "zoom": [
+          1,
+          1.12
+        ],
+        "focus": [
+          [
+            1000,
+            510
+          ],
+          [
+            1000,
+            510
+          ]
+        ]
+      },
+      "revision": "physical-continuity-v3-final-labels"
+    },
+    {
+      "kind": "letter_scene",
+      "s": [
+        1
+      ],
+      "scene": "workshop",
+      "action": "tidy",
+      "chars": [],
+      "whip": false,
+      "cam": {
+        "zoom": [
+          1.6,
+          1.65
+        ],
+        "focus": [
+          [
+            1370,
+            580
+          ],
+          [
+            1370,
+            580
+          ]
+        ]
+      },
+      "revision": "physical-continuity-v3-final"
+    },
+    {
+      "kind": "letter_scene",
+      "s": [
+        2,
+        3
+      ],
+      "scene": "workshop",
+      "action": "drawer_drop",
+      "chars": [],
+      "whip": false,
+      "sfx": [
+        {
+          "name": "paper",
+          "at": "kéo"
+        },
+        {
+          "name": "thud",
+          "at": "cộp"
+        }
+      ],
+      "revision": "physical-continuity-v3-final"
+    },
+    {
+      "kind": "letter_scene",
+      "s": [
+        4,
+        6
+      ],
+      "scene": "desk",
+      "action": "address",
+      "chars": [],
+      "whip": false,
+      "cam": {
+        "zoom": [
+          1.25,
+          1.33
+        ],
+        "focus": [
+          [
+            960,
+            540
+          ],
+          [
+            960,
+            540
+          ]
+        ]
+      },
+      "revision": "physical-continuity-v3"
+    },
+    {
+      "kind": "letter_scene",
+      "s": [
+        7,
+        8
+      ],
+      "scene": "desk",
+      "action": "stamp",
+      "chars": [],
+      "whip": false,
+      "cam": {
+        "zoom": [
+          1.25,
+          1.33
+        ],
+        "focus": [
+          [
+            960,
+            540
+          ],
+          [
+            960,
+            540
+          ]
+        ]
+      },
+      "revision": "physical-continuity-v3-final-labels"
+    },
+    {
+      "kind": "letter_scene",
+      "s": [
+        9,
+        10
+      ],
+      "scene": "post",
+      "action": "",
+      "chars": [
+        {
+          "id": "an",
+          "x": 650,
+          "emotion": "thinking",
+          "pose": "idle"
+        },
+        {
+          "id": "postal",
+          "x": 1260,
+          "emotion": "thinking",
+          "pose": "think"
+        }
+      ],
+      "whip": false,
+      "revision": "physical-continuity-v3"
+    },
+    {
+      "kind": "letter_scene",
+      "s": [
+        11,
+        13
+      ],
+      "scene": "post",
+      "action": "handover",
+      "chars": [
+        {
+          "id": "an",
+          "x": 860,
+          "emotion": "thinking",
+          "pose": "idle"
+        },
+        {
+          "id": "postal",
+          "x": 1370,
+          "emotion": "thinking",
+          "pose": "shrug",
+          "talk": [
+            11,
+            12
+          ]
+        }
+      ],
+      "whip": false,
+      "revision": "physical-continuity-v3-final"
+    },
+    {
+      "kind": "letter_scene",
+      "s": [
+        14,
+        15
+      ],
+      "scene": "post",
+      "action": "vanish",
+      "chars": [
+        {
+          "id": "an",
+          "x": 650,
+          "emotion": "shocked",
+          "pose": "idle"
+        }
+      ],
+      "whip": false,
+      "revision": "physical-continuity-v3"
+    },
+    {
+      "kind": "letter_scene",
+      "s": [
+        16,
+        17
+      ],
+      "scene": "desk",
+      "action": "return",
+      "chars": [],
+      "whip": false,
+      "cam": {
+        "zoom": [
+          1.25,
+          1.33
+        ],
+        "focus": [
+          [
+            960,
+            540
+          ],
+          [
+            960,
+            540
+          ]
+        ]
+      },
+      "revision": "physical-continuity-v3"
+    },
+    {
+      "kind": "letter_scene",
+      "s": [
+        18,
+        19
+      ],
+      "scene": "desk",
+      "action": "address",
+      "chars": [],
+      "whip": false,
+      "destination": "Bến Cạn",
+      "cam": {
+        "zoom": [
+          1.25,
+          1.33
+        ],
+        "focus": [
+          [
+            960,
+            540
+          ],
+          [
+            960,
+            540
+          ]
+        ]
+      },
+      "revision": "physical-continuity-v3"
+    },
+    {
+      "kind": "letter_scene",
+      "s": [
+        20,
+        21
+      ],
+      "scene": "bakery",
+      "action": "",
+      "chars": [
+        {
+          "id": "an",
+          "x": 650,
+          "emotion": "thinking",
+          "pose": "idle"
+        },
+        {
+          "id": "baker",
+          "x": 1050,
+          "emotion": "smile",
+          "pose": "point"
+        }
+      ],
+      "whip": false,
+      "revision": "physical-continuity-v3"
+    },
+    {
+      "kind": "letter_scene",
+      "s": [
+        22,
+        23
+      ],
+      "scene": "mailbox",
+      "action": "post",
+      "chars": [
+        {
+          "id": "an",
+          "x": 1100,
+          "emotion": "thinking",
+          "pose": "hold"
+        }
+      ],
+      "whip": false,
+      "motion_at": "bỏ",
+      "sfx": [
+        {
+          "name": "paper",
+          "at": "bỏ"
+        },
+        {
+          "name": "tick",
+          "at": "lách cách"
+        }
+      ],
+      "revision": "physical-continuity-v3-final"
+    },
+    {
+      "kind": "letter_scene",
+      "s": [
+        24,
+        25
+      ],
+      "scene": "desk",
+      "action": "mountain",
+      "chars": [],
+      "whip": false,
+      "cam": {
+        "zoom": [
+          1.25,
+          1.33
+        ],
+        "focus": [
+          [
+            960,
+            540
+          ],
+          [
+            960,
+            540
+          ]
+        ]
+      },
+      "revision": "physical-continuity-v3"
+    },
+    {
+      "kind": "letter_scene",
+      "s": [
+        26,
+        27
+      ],
+      "scene": "workshop",
+      "action": "reply",
+      "chars": [
+        {
+          "id": "an",
+          "x": 700,
+          "emotion": "thinking",
+          "pose": "think"
+        }
+      ],
+      "whip": false,
+      "revision": "physical-continuity-v3-final"
+    },
+    {
+      "s": [
+        28
+      ],
+      "kind": "map",
+      "places": [
+        {
+          "name": "BẾN CẠN"
+        },
+        {
+          "name": "GA NÚI"
+        },
+        {
+          "name": "CẢNG XA"
+        },
+        {
+          "name": "ĐẢO NHỎ"
+        }
+      ],
+      "vehicle": "ship",
+      "at": 0,
+      "whip": false
+    },
+    {
+      "s": [
+        29
+      ],
+      "kind": "map",
+      "places": [
+        {
+          "name": "BẾN CẠN"
+        },
+        {
+          "name": "GA NÚI"
+        },
+        {
+          "name": "CẢNG XA"
+        },
+        {
+          "name": "ĐẢO NHỎ"
+        }
+      ],
+      "vehicle": "plane",
+      "at": 0,
+      "whip": false
+    },
+    {
+      "kind": "letter_scene",
+      "s": [
+        30
+      ],
+      "scene": "station",
+      "action": "",
+      "chars": [
+        {
+          "id": "an",
+          "x": 640,
+          "emotion": "thinking",
+          "pose": "idle"
+        },
+        {
+          "id": "minh",
+          "x": 1230,
+          "emotion": "tired",
+          "pose": "idle"
+        }
+      ],
+      "whip": false,
+      "revision": "physical-continuity-v3"
+    },
+    {
+      "kind": "letter_scene",
+      "s": [
+        31,
+        32
+      ],
+      "scene": "station",
+      "action": "handover",
+      "chars": [
+        {
+          "id": "an",
+          "x": 860,
+          "emotion": "thinking",
+          "pose": "idle"
+        },
+        {
+          "id": "minh",
+          "x": 1370,
+          "emotion": "shocked",
+          "pose": "hold"
+        }
+      ],
+      "whip": false,
+      "revision": "physical-continuity-v3-final"
+    },
+    {
+      "kind": "letter_scene",
+      "s": [
+        33,
+        34
+      ],
+      "scene": "coast",
+      "action": "",
+      "chars": [
+        {
+          "id": "lan",
+          "x": 650,
+          "emotion": "calm",
+          "pose": "wave"
+        }
+      ],
+      "whip": false,
+      "revision": "physical-continuity-v3"
+    },
+    {
+      "kind": "letter_scene",
+      "s": [
+        35
+      ],
+      "scene": "storm",
+      "action": "storm",
+      "chars": [],
+      "whip": false,
+      "revision": "physical-continuity-v3"
+    },
+    {
+      "kind": "letter_scene",
+      "s": [
+        36
+      ],
+      "scene": "station",
+      "action": "train",
+      "chars": [],
+      "whip": false,
+      "revision": "physical-continuity-v3"
+    },
+    {
+      "kind": "letter_scene",
+      "s": [
+        37,
+        38
+      ],
+      "scene": "station",
+      "action": "",
+      "chars": [
+        {
+          "id": "an",
+          "x": 650,
+          "emotion": "worried",
+          "pose": "present",
+          "talk": [
+            37
+          ]
+        },
+        {
+          "id": "minh",
+          "x": 1200,
+          "emotion": "sad",
+          "pose": "think",
+          "talk": [
+            38
+          ]
+        }
+      ],
+      "whip": false,
+      "revision": "physical-continuity-v3"
+    },
+    {
+      "kind": "letter_scene",
+      "s": [
+        39,
+        41
+      ],
+      "scene": "station",
+      "action": "",
+      "chars": [
+        {
+          "id": "an",
+          "x": 620,
+          "emotion": "thinking",
+          "pose": "idle"
+        },
+        {
+          "id": "minh",
+          "x": 1200,
+          "emotion": "sad",
+          "pose": "present",
+          "talk": [
+            40,
+            41
+          ]
+        }
+      ],
+      "whip": false,
+      "revision": "physical-continuity-v3"
+    },
+    {
+      "kind": "letter_scene",
+      "s": [
+        42
+      ],
+      "scene": "station",
+      "action": "train",
+      "chars": [],
+      "whip": false,
+      "revision": "physical-continuity-v3"
+    },
+    {
+      "kind": "letter_scene",
+      "s": [
+        43,
+        44
+      ],
+      "scene": "lighthouse",
+      "action": "",
+      "chars": [
+        {
+          "id": "an",
+          "x": 430,
+          "emotion": "tired",
+          "pose": "idle"
+        },
+        {
+          "id": "minh",
+          "x": 780,
+          "emotion": "calm",
+          "pose": "point"
+        }
+      ],
+      "whip": false,
+      "revision": "physical-continuity-v3"
+    },
+    {
+      "kind": "letter_scene",
+      "s": [
+        45,
+        46
+      ],
+      "scene": "radio",
+      "action": "repair",
+      "chars": [
+        {
+          "id": "hai",
+          "x": 940,
+          "emotion": "thinking",
+          "pose": "hold"
+        }
+      ],
+      "whip": false,
+      "revision": "physical-continuity-v3-final",
+      "cam": {
+        "zoom": [
+          1.3,
+          1.38
+        ],
+        "focus": [
+          [
+            1120,
+            670
+          ],
+          [
+            1120,
+            670
+          ]
+        ]
+      }
+    },
+    {
+      "kind": "letter_scene",
+      "s": [
+        47,
+        48
+      ],
+      "scene": "radio",
+      "action": "handover",
+      "chars": [
+        {
+          "id": "an",
+          "x": 860,
+          "emotion": "calm",
+          "pose": "present"
+        },
+        {
+          "id": "hai",
+          "x": 1370,
+          "emotion": "shocked",
+          "pose": "hold"
+        }
+      ],
+      "whip": false,
+      "revision": "physical-continuity-v3-final"
+    },
+    {
+      "kind": "letter_scene",
+      "s": [
+        49,
+        50
+      ],
+      "scene": "radio",
+      "action": "reply",
+      "chars": [
+        {
+          "id": "hai",
+          "x": 950,
+          "emotion": "sad",
+          "pose": "hold"
+        }
+      ],
+      "whip": false,
+      "revision": "physical-continuity-v3-final"
+    },
+    {
+      "kind": "letter_scene",
+      "s": [
+        51
+      ],
+      "scene": "letter",
+      "action": "open",
+      "chars": [],
+      "whip": false,
+      "cam": {
+        "zoom": [
+          1.25,
+          1.33
+        ],
+        "focus": [
+          [
+            960,
+            540
+          ],
+          [
+            960,
+            540
+          ]
+        ]
+      },
+      "revision": "physical-continuity-v3"
+    },
+    {
+      "kind": "letter_scene",
+      "s": [
+        52,
+        53
+      ],
+      "scene": "letter",
+      "action": "read",
+      "chars": [],
+      "whip": false,
+      "letter_lines": [
+        "Hải,",
+        "Nếu cậu nhận được thư này,",
+        "nghĩa là tớ đã không kịp trở lại.",
+        "Đừng chờ dưới ngọn đèn nữa."
+      ],
+      "cam": {
+        "zoom": [
+          1.25,
+          1.33
+        ],
+        "focus": [
+          [
+            960,
+            540
+          ],
+          [
+            960,
+            540
+          ]
+        ]
+      },
+      "revision": "physical-continuity-v3"
+    },
+    {
+      "kind": "letter_scene",
+      "s": [
+        54
+      ],
+      "scene": "letter",
+      "action": "read",
+      "chars": [],
+      "whip": false,
+      "letter_lines": [
+        "Hãy sống một cuộc đời thật rộng,",
+        "rồi kể cho tớ nghe",
+        "bằng những lá thư.",
+        "Lan"
+      ],
+      "cam": {
+        "zoom": [
+          1.25,
+          1.33
+        ],
+        "focus": [
+          [
+            960,
+            540
+          ],
+          [
+            960,
+            540
+          ]
+        ]
+      },
+      "revision": "physical-continuity-v3"
+    },
+    {
+      "kind": "letter_scene",
+      "s": [
+        55,
+        57
+      ],
+      "scene": "radio",
+      "action": "reply",
+      "chars": [
+        {
+          "id": "hai",
+          "x": 730,
+          "emotion": "sad",
+          "pose": "hold"
+        },
+        {
+          "id": "minh",
+          "x": 1230,
+          "emotion": "sad",
+          "pose": "idle"
+        }
+      ],
+      "whip": false,
+      "revision": "physical-continuity-v3-final"
+    },
+    {
+      "kind": "letter_scene",
+      "s": [
+        58,
+        59
+      ],
+      "scene": "radio",
+      "action": "",
+      "chars": [
+        {
+          "id": "hai",
+          "x": 800,
+          "emotion": "sad",
+          "pose": "think"
+        },
+        {
+          "id": "an",
+          "x": 1320,
+          "emotion": "sad",
+          "pose": "idle"
+        }
+      ],
+      "whip": false,
+      "revision": "physical-continuity-v3"
+    },
+    {
+      "kind": "letter_scene",
+      "s": [
+        60,
+        63
+      ],
+      "scene": "coast",
+      "action": "",
+      "chars": [
+        {
+          "id": "minh",
+          "x": 680,
+          "emotion": "calm",
+          "pose": "present"
+        },
+        {
+          "id": "hai",
+          "x": 1000,
+          "emotion": "sad",
+          "pose": "present_left"
+        }
+      ],
+      "whip": false,
+      "revision": "physical-continuity-v3"
+    },
+    {
+      "kind": "letter_scene",
+      "s": [
+        64,
+        66
+      ],
+      "scene": "coast",
+      "action": "",
+      "chars": [
+        {
+          "id": "an",
+          "x": 620,
+          "emotion": "thinking",
+          "pose": "present",
+          "talk": [
+            64
+          ]
+        },
+        {
+          "id": "minh",
+          "x": 1030,
+          "emotion": "smile",
+          "pose": "explain",
+          "talk": [
+            65,
+            66
+          ]
+        }
+      ],
+      "whip": false,
+      "revision": "physical-continuity-v3"
+    },
+    {
+      "kind": "letter_scene",
+      "s": [
+        67
+      ],
+      "scene": "exterior",
+      "action": "",
+      "chars": [],
+      "whip": false,
+      "revision": "physical-continuity-v3-final-labels"
+    },
+    {
+      "kind": "letter_scene",
+      "s": [
+        68
+      ],
+      "scene": "desk",
+      "action": "return",
+      "chars": [],
+      "whip": false,
+      "revision": "physical-continuity-v3"
+    },
+    {
+      "kind": "letter_scene",
+      "s": [
+        69
+      ],
+      "scene": "desk",
+      "action": "photo",
+      "chars": [],
+      "whip": false,
+      "cam": {
+        "zoom": [
+          1.25,
+          1.33
+        ],
+        "focus": [
+          [
+            960,
+            540
+          ],
+          [
+            960,
+            540
+          ]
+        ]
+      },
+      "revision": "physical-continuity-v3"
+    },
+    {
+      "kind": "letter_scene",
+      "s": [
+        70
+      ],
+      "scene": "mailbox",
+      "action": "",
+      "chars": [
+        {
+          "id": "an",
+          "x": 650,
+          "emotion": "smile",
+          "pose": "idle"
+        }
+      ],
+      "whip": false,
+      "revision": "physical-continuity-v3"
+    },
+    {
+      "kind": "letter_scene",
+      "s": [
+        71
+      ],
+      "scene": "desk",
+      "action": "write",
+      "chars": [],
+      "whip": false,
+      "cam": {
+        "zoom": [
+          1.25,
+          1.33
+        ],
+        "focus": [
+          [
+            960,
+            540
+          ],
+          [
+            960,
+            540
+          ]
+        ]
+      },
+      "revision": "physical-continuity-v3-final"
+    },
+    {
+      "kind": "letter_scene",
+      "s": [
+        72
+      ],
+      "scene": "mailbox",
+      "action": "post",
+      "chars": [
+        {
+          "id": "an",
+          "x": 1100,
+          "emotion": "smile",
+          "pose": "hold"
+        }
+      ],
+      "whip": false,
+      "motion_at": 0,
+      "sfx": [
+        {
+          "name": "tick",
+          "at": 0.5
+        }
+      ],
+      "revision": "physical-continuity-v3-final"
+    },
+    {
+      "kind": "letter_scene",
+      "s": [
+        73,
+        74
+      ],
+      "scene": "mailbox",
+      "action": "",
+      "chars": [
+        {
+          "id": "an",
+          "x": 650,
+          "emotion": "calm",
+          "pose": "think"
+        }
+      ],
+      "whip": false,
+      "revision": "physical-continuity-v3"
+    },
+    {
+      "kind": "letter_scene",
+      "s": [
+        75
+      ],
+      "scene": "street",
+      "action": "",
+      "chars": [
+        {
+          "id": "an",
+          "x": 650,
+          "emotion": "smile",
+          "pose": "idle",
+          "walk": [
+            650,
+            1050
+          ]
+        }
+      ],
+      "whip": false,
+      "revision": "physical-continuity-v3"
+    }
+  ]
+}

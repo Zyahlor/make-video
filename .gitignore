@@ -1,0 +1,33 @@
+# Python environments and caches
+**/venv/
+**/__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Downloaded speech models and TTS assets
+2d-long-form/models/
+korva-tts/assets/
+korva-tts/hf-cache/
+
+# Generated project media and render state
+work/*/work/
+work/*/out/
+work/*/voice.*
+work/*/voiceover.*
+work/*/voice_candidates/
+work/*/timing.json
+work/*/part*.wav
+work/*/gap.wav
+work/*/parts.txt
+*.wav
+*.mp3
+*.m4a
+*.mp4
+*.mov
+*.mkv
+*.webm
+
+# Local bundles and scratch files
+*.zip
+work/_preview_test/
+.superpowers/

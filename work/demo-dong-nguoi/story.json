@@ -1,0 +1,57 @@
+{
+  "title": "Demo_Di_Bo_Dong_Nguoi_10s",
+  "template": "essay",
+  "mood": "mystery",
+  "cast": {
+    "minh": {
+      "skin": "fair",
+      "outfit": "sweater",
+      "color": "#E07A3F",
+      "hair": "short",
+      "hair_col": "#24242C"
+    }
+  },
+  "shots": [
+    {
+      "kind": "walk",
+      "set": "street",
+      "shop": "CÀ PHÊ",
+      "s": [
+        0
+      ],
+      "time": "dusk",
+      "crowd": {
+        "count": 18,
+        "speed": 1.05,
+        "seed": 7
+      },
+      "cam": {
+        "preset": "follow",
+        "zoom": [
+          1.1,
+          1.24
+        ]
+      },
+      "chars": [
+        {
+          "id": "minh",
+          "walk": [
+            180,
+            1720
+          ],
+          "emotion": "thinking",
+          "beats": [
+            {
+              "at": "giua",
+              "emotion": "confused"
+            },
+            {
+              "at": "dong",
+              "emotion": "worried"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
