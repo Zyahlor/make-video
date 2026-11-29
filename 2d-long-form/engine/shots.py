@@ -9,6 +9,7 @@ from .fx import poplabel, stamp, tag, lower_third, typed, ring, bubble, number_b
 from .templates import allow_poplabels
 from .interactions import anchor_xy, prepare_interactions, draw_interactions
 from .layers import build_scene_layers, composite_world, draw_set_flat, is_behind_seat
+from .camera import solve_actor_layout, apply_angle_offset
 
 PADX, PADY = 420, 260
 LABEL_SLOTS = [(330, -5), (560, 4), (780, -3), (200, 5)]
@@ -364,6 +365,7 @@ class Shot:
         t = lerp(self.t0, self.t1, u)
         cam = {"preset": self.cam} if isinstance(self.cam, str) else dict(self.cam or {})
         preset = cam.get("preset")
+        angle = self.spec.get("angle", cam.get("angle", "eye"))
         # 1. Explicit multi-keyframe camera path: cam: {keys: [{at, z, x, y, rot}, ...]}
         if "keys" in cam and len(cam["keys"]) >= 2:
             ks = sorted([(self.cue(k.get("at"), 0.0) if not isinstance(k.get("at"), (int, float)) or k.get("at", 0) > 1.0
@@ -383,14 +385,13 @@ class Shot:
                         fy = lerp(ka.get("y", 545.0), kb.get("y", 545.0), ku)
                         rot = lerp(ka.get("rot", 0.0), kb.get("rot", 0.0), ku)
                         break
-            z, fx, fy = self._clamp_cam(z, fx, fy)
-            return z, fx, fy, rot
+            return apply_angle_offset(angle, z, fx, fy, rot, PADX, PADY)
 
         # 2. Presets or default/custom zoom + focus
         ax, ay = self._primary_focus()
         e = ease(u)
         if preset == "static":
-            return 1.0, 960.0, 545.0, 0.0
+            return apply_angle_offset(angle, 1.0, 960.0, 545.0, 0.0, PADX, PADY)
         elif preset == "push_in":
             z0, z1 = cam.get("zoom", [1.0, 1.24])
             f0, f1 = [960.0, 545.0], [lerp(960.0, ax, 0.65), lerp(545.0, ay, 0.65)]
@@ -422,8 +423,7 @@ class Shot:
             px = a.pos_x(t)[0] if a else 960.0
             py = max(430.0, min(600.0, a.y - 270 * a.s)) if a else 545.0
             rot = cam.get("rot", 0.0) * (e - .5)
-            z, fx, fy = self._clamp_cam(z, px, py)
-            return z, fx, fy, rot
+            return apply_angle_offset(angle, z, px, py, rot, PADX, PADY)
         else:
             z0, z1 = cam.get("zoom", [1.0, self.default_zoom()])
             f = cam.get("focus")
@@ -455,8 +455,7 @@ class Shot:
             fx += 3.0 * hh * math.sin(t * 0.9 + ph_)
             fy += 2.0 * hh * math.cos(t * 0.7 + ph_ * 1.3)
 
-        z, fx, fy = self._clamp_cam(z, fx, fy)
-        return z, fx, fy, rot
+        return apply_angle_offset(angle, z, fx, fy, rot, PADX, PADY)
 
     def default_zoom(self): return 1.07
     def default_focus(self): return [960.0, 545.0], [960.0, 545.0]
@@ -475,11 +474,17 @@ class Wide(Shot):
                  "factory": 1010, "port": 1010, "cafe": 1010, "lab": 1010, "station": 980,
                  "hospital": 1010, "market": 1010, "rooftop": 1010, "void": 1010}.get(self.setname, 1010)
         chars = self.spec.get("chars", [])
-        default_x = {1: [1000], 2: [700, 1250], 3: [520, 960, 1400]}.get(len(chars), [300 + i * 300 for i in range(len(chars))])
+        prop_x = None
+        for pr in self.spec.get("props", []):
+            if isinstance(pr, dict) and isinstance(pr.get("x"), (int, float)) and not isinstance(pr.get("x"), bool):
+                prop_x = float(pr["x"])
+                break
+        layout = solve_actor_layout(chars, prop_x=prop_x, shot_index=self.sh["k"])
+        stagger = self.spec.get("depth") == "stagger" and len(chars) == 2
         for i, d in enumerate(chars):
-            x = default_x[i] if i < len(default_x) else 960; face = .7 if x < 960 else -.7
-            if len(chars) == 1: face = d.get("face", -.3)
-            self.actors.append(Actor(self, d, x, d.get("y", floor), d.get("s", 1.0), face))
+            x, face = layout[i]
+            s_def = (1.06 if i == 0 else 0.94) if stagger else 1.0
+            self.actors.append(Actor(self, d, x, d.get("y", floor), d.get("s", s_def), face))
             if d.get("enter") or d.get("walk"): self.events.append(("steps", self.t0))
         self.pedestrians = self._build_crowd(self.spec.get("crowd"), floor)
 
