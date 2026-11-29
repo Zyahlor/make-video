@@ -52,7 +52,12 @@ def load_project(P):
     tl = Timeline(story, timing, project_dir=P)
     cast = {k: make_look(v) for k, v in story.get("cast", {}).items()}
     for sh in story["shots"]:  # validate cast ids early
-        ids = [d.get("id") for d in sh.get("chars", [])] + [sh.get("who")] + [sh.get(s, {}).get("who") for s in ("left", "right")]
+        ids = [d.get("id") for d in sh.get("chars", [])] + [sh.get("who"), sh.get("fore_who")]
+        for s in ("left", "right", "top", "bottom"):
+            panel = sh.get(s) or {}
+            if isinstance(panel, dict):
+                ids.append(panel.get("who"))
+                ids.extend(d.get("id") for d in panel.get("chars", []))
         for i in ids:
             if i and i not in cast: raise SystemExit(f"shot uses unknown cast id '{i}'. Cast: {', '.join(cast)}")
     return story, tl, cast
@@ -71,8 +76,11 @@ def setup(P):
     _G.update(P=P, story=story, tl=tl, cast=cast, env=env)
 
 
-WORLD = ("wide", "dialogue", "walk", "medium", "closeup", "skyline", "crowd", "map")
-DEFAULT_SET = dict(wide="office", dialogue="office", walk="street", medium="office", closeup="office", skyline="skyline", crowd="void", map="map")
+WORLD = ("wide", "dialogue", "walk", "medium", "closeup", "ots", "pov", "skyline", "crowd", "map")
+DEFAULT_SET = dict(
+    wide="office", dialogue="office", walk="street", medium="office", closeup="office",
+    ots="office", pov="street", skyline="skyline", crowd="void", map="map",
+)
 
 
 def whip_flags(tl):
@@ -158,7 +166,7 @@ def seg_hash(tl, i, whips):
     return hashlib.md5(h.encode()).hexdigest()[:12]
 
 
-VERSION = "rm8-layers-contrast"
+VERSION = "rm9-cinema-shots"
 SEGS = "segs" if RES == 1080 else f"segs{RES}"
 
 

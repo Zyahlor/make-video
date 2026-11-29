@@ -5,6 +5,7 @@ import json, math
 from .kit import FPS
 from .timing import norm
 from .templates import validate_timeline
+from .camera import check_framing_variety
 from .assets import validate_story_props
 
 TAIL = 1.0
@@ -90,6 +91,7 @@ class Timeline:
                 if s["t1"] - tlt < 1.3:
                     self.warn.append(f"shot {s['k']}: lower_third appears only {s['t1'] - tlt:.2f}s before cut")
         validate_timeline(self)
+        check_framing_variety(self)
         validate_story_props(self, project_dir)
         self.total_frames = self.shots[-1]["f1"]; self.duration = self.total_frames / FPS
 

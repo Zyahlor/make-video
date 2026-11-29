@@ -780,11 +780,11 @@ class POV(Shot):
             if self.item:
                 opts = dict(self.item_opts)
                 opts.setdefault("shadow", False)
+                opts.setdefault("rot", self.spec.get("item_rot", -4))
                 opts.pop("project_dir", None)
                 draw_prop(
                     c, self.item, 960 + sw_x, 650 + sw_y,
                     self.spec.get("item_scale", 1.25), t,
-                    rot=self.spec.get("item_rot", -4),
                     project_dir=self.tl.project_dir, **opts,
                 )
 
@@ -795,6 +795,171 @@ class POV(Shot):
         if isinstance(la, (list, tuple)) and len(la) >= 2:
             return [960.0, 545.0], [float(la[0]), float(la[1])]
         return [960.0, 545.0], [960.0, 545.0]
+
+
+class Split(Shot):
+    """Simultaneous 2-panel split screen with independent sets, time-of-day lighting, actors, props, and tags."""
+    kind = "split"; vig = 0.52
+
+    def __init__(self, *a):
+        super().__init__(*a)
+        self.dark_ok = False
+        self.layout = (self.spec.get("layout") or "vertical").strip().lower()
+        if self.layout not in ("vertical", "diagonal", "horizontal"):
+            raise SystemExit(f"shot {self.sh['k']}: unknown split layout '{self.layout}'")
+
+        if self.layout == "horizontal":
+            raw0 = self.spec.get("top") if self.spec.get("top") is not None else (self.spec.get("left") or {})
+            raw1 = self.spec.get("bottom") if self.spec.get("bottom") is not None else (self.spec.get("right") or {})
+        else:
+            raw0 = self.spec.get("left") if self.spec.get("left") is not None else (self.spec.get("top") or {})
+            raw1 = self.spec.get("right") if self.spec.get("right") is not None else (self.spec.get("bottom") or {})
+
+        geoms, self.seam = self._build_geometry()
+        self.panels = []
+        for idx, (raw, geom) in enumerate(zip((raw0, raw1), geoms)):
+            p = dict(raw or {})
+            pset = p.get("set") or "office"
+            if pset not in SETS:
+                raise SystemExit(f"shot {self.sh['k']}: split panel {idx} unknown set '{pset}'")
+            ptime = p.get("time") or "day"
+            floor = _SET_FLOORS.get(pset, 1010) + geom["dy"]
+            panel_actors = []
+            chars = p.get("chars")
+            if chars:
+                n = len(chars)
+                if n == 1:
+                    xs = [geom["cx"]]
+                elif self.layout == "horizontal":
+                    step = min(440.0, 1200.0 / max(1, n - 1))
+                    xs = [geom["cx"] - step * (n - 1) * 0.5 + i * step for i in range(n)]
+                else:
+                    step = min(280.0, 680.0 / max(1, n - 1))
+                    xs = [geom["cx"] - step * (n - 1) * 0.5 + i * step for i in range(n)]
+                for i, cd in enumerate(chars):
+                    cid = cd.get("id")
+                    if not cid or cid not in self.cast:
+                        raise SystemExit(f"shot {self.sh['k']}: split panel uses unknown cast id '{cid}'")
+                    default_face = (0.5 if idx == 0 else -0.5) if self.layout != "horizontal" else (0.45 if i % 2 == 0 else -0.45)
+                    a_ = Actor(self, cd, xs[i], cd.get("y", floor), cd.get("s", 1.0), cd.get("face", default_face))
+                    self.actors.append(a_)
+                    panel_actors.append(a_)
+                    if cd.get("enter") or cd.get("walk"):
+                        self.events.append(("steps", self.t0))
+            elif p.get("who"):
+                cid = p["who"]
+                if cid not in self.cast:
+                    raise SystemExit(f"shot {self.sh['k']}: split panel uses unknown cast id '{cid}'")
+                cd = {k: v for k, v in p.items() if k not in ("set", "time", "props", "tag", "chars", "who", "x", "y", "s")}
+                cd["id"] = cid
+                cd.setdefault("talk", p.get("talk"))
+                default_face = (0.5 if idx == 0 else -0.5) if self.layout != "horizontal" else 0.45
+                a_ = Actor(self, cd, p.get("x", geom["cx"]), p.get("y", floor), p.get("s", 1.0), p.get("face", default_face))
+                self.actors.append(a_)
+                panel_actors.append(a_)
+                if p.get("enter") or p.get("walk"):
+                    self.events.append(("steps", self.t0))
+
+            self.panels.append({
+                "spec": p,
+                "set": pset,
+                "time": ptime,
+                "path": geom["path"],
+                "cx": geom["cx"],
+                "cy": geom["cy"],
+                "dx": geom["dx"],
+                "dy": geom["dy"],
+                "actors": panel_actors,
+                "props": list(p.get("props") or []),
+                "tag": p.get("tag"),
+            })
+
+    def _build_geometry(self):
+        x0, x1 = -PADX - 40.0, W + PADX + 40.0
+        y0, y1 = -PADY - 40.0, H + PADY + 40.0
+        if self.layout == "horizontal":
+            p0 = skia.Path(); p0.addRect(skia.Rect(x0, y0, x1, 540.0))
+            p1 = skia.Path(); p1.addRect(skia.Rect(x0, 540.0, x1, y1))
+            return (
+                {"path": p0, "cx": 960.0, "cy": 270.0, "dx": 0.0, "dy": -270.0},
+                {"path": p1, "cx": 960.0, "cy": 810.0, "dx": 0.0, "dy": 270.0},
+            ), ((x0, 540.0), (x1, 540.0))
+        if self.layout == "diagonal":
+            slope = (860.0 - 1060.0) / float(H + 2 * PADY)
+            top_x = 1060.0 + (y0 + PADY) * slope
+            bot_x = 860.0 + (y1 - (H + PADY)) * slope
+            p0 = skia.Path.Polygon([(x0, y0), (top_x, y0), (bot_x, y1), (x0, y1)], True)
+            p1 = skia.Path.Polygon([(top_x, y0), (x1, y0), (x1, y1), (bot_x, y1)], True)
+            return (
+                {"path": p0, "cx": 480.0, "cy": 540.0, "dx": -480.0, "dy": 0.0},
+                {"path": p1, "cx": 1440.0, "cy": 540.0, "dx": 480.0, "dy": 0.0},
+            ), ((top_x, y0), (bot_x, y1))
+        # vertical (default)
+        p0 = skia.Path(); p0.addRect(skia.Rect(x0, y0, 960.0, y1))
+        p1 = skia.Path(); p1.addRect(skia.Rect(960.0, y0, x1, y1))
+        return (
+            {"path": p0, "cx": 480.0, "cy": 540.0, "dx": -480.0, "dy": 0.0},
+            {"path": p1, "cx": 1440.0, "cy": 540.0, "dx": 480.0, "dy": 0.0},
+        ), ((960.0, y0), (960.0, y1))
+
+    def light_on(self):
+        return False
+
+    def build_bg(self, c):
+        for panel in self.panels:
+            c.save()
+            c.clipPath(panel["path"], doAntiAlias=True)
+            c.save()
+            c.translate(panel["dx"], panel["dy"])
+            opt = dict(panel["spec"])
+            opt["time"] = panel["time"]
+            info = draw_set_flat(c, SETS[panel["set"]], opt)
+            if panel["time"] != "day" and info.get("ambient"):
+                night(c, info.get("lights") or [], info["ambient"])
+            c.restore()
+            c.restore()
+        self.info = {"floor": 1010, "ambient": None, "lights": None, "bulbs": []}
+        return self.info
+
+    def world(self, c, t):
+        self.draw_bg(c)
+        prev_night = self.night
+        try:
+            for idx, panel in enumerate(self.panels):
+                c.save()
+                c.clipPath(panel["path"], doAntiAlias=True)
+                self.night = (panel["time"] == "night")
+                for a in panel["actors"]:
+                    a.draw(c, t)
+                for pr in panel["props"]:
+                    tt = self.cue(pr.get("at"), 0)
+                    if t >= tt:
+                        u = K(t, tt, 0.35)
+                        sc = pr.get("s", 0.6) * back(u, 1.5)
+                        px = pr.get("x", panel["cx"])
+                        py = pr.get("y", panel["cy"] + 160.0)
+                        draw_prop(
+                            c, pr["icon"], px, py, sc, t,
+                            rot=pr.get("rot", 0), project_dir=self.tl.project_dir,
+                            **{k: v for k, v in pr.items() if k not in ("icon", "x", "y", "s", "at", "rot", "project_dir")},
+                        )
+                if panel["tag"]:
+                    if self.layout == "horizontal":
+                        tx, ty = 75.0, (125.0 if idx == 0 else 645.0)
+                    else:
+                        tw = text_w(panel["tag"], 44) + 64.0
+                        tx = 75.0 if idx == 0 else max(1080.0, 1845.0 - tw)
+                        ty = 125.0
+                    tag(c, panel["tag"], (t - self.t0 - 0.15) / 1.0, x=tx, y=ty)
+                c.restore()
+        finally:
+            self.night = prev_night
+        self.world_props(c, t)
+        sx0, sy0 = self.seam[0]
+        sx1, sy1 = self.seam[1]
+        c.drawLine(sx0, sy0, sx1, sy1, ink(LW * 2.2, '#18161B'))
+
+    def default_zoom(self): return 1.04
 
 
 class Title(Shot):
@@ -1123,7 +1288,7 @@ class Crowd(Shot):
     def extra_lights(self): return []
 
 
-KINDS = dict(wide=Wide, dialogue=Wide, walk=Walk, medium=Medium, closeup=Closeup, ots=OTS, pov=POV,
+KINDS = dict(wide=Wide, dialogue=Wide, walk=Walk, medium=Medium, closeup=Closeup, ots=OTS, pov=POV, split=Split,
              title=Title, skyline=Skyline, table=Table, map=Map, chart=Chart,
              counter=Counter, icon=Icon, list=ListItem, versus=Versus, crowd=Crowd)
 

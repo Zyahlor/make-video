@@ -101,3 +101,45 @@ def apply_angle_offset(
     fx = max(min_x, min(max_x, fx))
     fy = max(min_y, min(max_y, fy))
     return z, fx, fy, rot
+
+
+_VARIETY_KINDS = frozenset(("wide", "dialogue", "walk", "medium", "closeup", "skyline", "crowd"))
+_DEFAULT_VARIETY_SET = {
+    "wide": "office",
+    "dialogue": "office",
+    "walk": "street",
+    "medium": "office",
+    "closeup": "office",
+    "skyline": "skyline",
+    "crowd": "void",
+}
+
+
+def check_framing_variety(tl) -> None:
+    """Append a warning when 4+ consecutive framed world shots share the exact same (set, angle)."""
+    streak = 0
+    prev_key: tuple[str, str] | None = None
+    for s in tl.shots:
+        spec = s["spec"]
+        kind = spec.get("kind", "wide")
+        if kind not in _VARIETY_KINDS:
+            streak = 0
+            prev_key = None
+            continue
+        cur_set = spec.get("set") or _DEFAULT_VARIETY_SET.get(kind, "office")
+        cam = spec.get("cam")
+        raw_angle = spec.get("angle")
+        if raw_angle is None and isinstance(cam, dict):
+            raw_angle = cam.get("angle")
+        cur_angle = (raw_angle or "eye").strip().lower()
+        key = (cur_set, cur_angle)
+        if key == prev_key:
+            streak += 1
+        else:
+            prev_key = key
+            streak = 1
+        if streak >= 4:
+            tl.warn.append(
+                f"shot {s['k']}: four consecutive shots share identical set '{cur_set}' "
+                f"and angle '{cur_angle}'; vary camera angle or cut to ots/pov/insert"
+            )

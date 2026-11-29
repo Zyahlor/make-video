@@ -2,9 +2,9 @@
 from __future__ import annotations
 
 ALL_KINDS = {
-    "wide", "dialogue", "walk", "medium", "closeup", "insert", "skyline", "crowd",
-    "table", "map", "chart", "counter", "icon", "list", "versus", "title",
-    "letter_scene",
+    "wide", "dialogue", "walk", "medium", "closeup", "ots", "pov", "split",
+    "insert", "skyline", "crowd", "table", "map", "chart", "counter", "icon",
+    "list", "versus", "title", "letter_scene",
 }
 
 TEMPLATES = {
@@ -21,13 +21,20 @@ TEMPLATES = {
         "check_actions": False,
     },
     "story": {
-        "allowed_kinds": {"wide", "dialogue", "walk", "medium", "closeup", "insert", "skyline", "map", "title"},
+        "allowed_kinds": {
+            "wide", "dialogue", "walk", "medium", "closeup",
+            "ots", "pov", "split", "insert", "skyline", "map", "title",
+        },
         "poplabels": False,
         "stamps": False,
         "check_actions": True,
     },
     "essay": {
-        "allowed_kinds": {"wide", "dialogue", "walk", "medium", "closeup", "insert", "skyline", "map", "title", "versus", "list", "icon"},
+        "allowed_kinds": {
+            "wide", "dialogue", "walk", "medium", "closeup",
+            "ots", "pov", "split", "insert", "skyline", "map", "title",
+            "versus", "list", "icon",
+        },
         "poplabels": False,
         "stamps": False,
         "check_actions": True,

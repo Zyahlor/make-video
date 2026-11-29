@@ -1,4 +1,7 @@
+import json
 import math
+import os
+import tempfile
 import unittest
 
 from engine import kit, render, shots
@@ -308,6 +311,165 @@ class OTSAndPOVShotTests(unittest.TestCase):
         shots.load_custom_shots(None)
         self.assertIn("ots", shots.KINDS)
         self.assertIn("pov", shots.KINDS)
+
+
+class SplitAndIntegrationTests(unittest.TestCase):
+    _CAST = {
+        "lan": {"skin": "fair", "outfit": "sweater", "color": "#3F6A8A", "hair": "bun"},
+        "minh": {"skin": "tan", "outfit": "suit", "color": "#C76D52", "hair": "short"},
+    }
+
+    def _build_shot(self, spec, cast=None):
+        story = _mini_story([spec], cast=cast or self._CAST)
+        story["template"] = "story"
+        tl = Timeline(story, _mini_timing(1, 3.0))
+        built_cast = {k: kit.make_look(v) for k, v in story["cast"].items()}
+        return shots.build(tl.shots[0], tl, built_cast, _DummyEnv())
+
+    def test_new_cinema_kinds_work_in_story_template_and_whip_flags(self):
+        story = {
+            "title": "CinemaStoryTest",
+            "template": "story",
+            "cast": self._CAST,
+            "shots": [
+                {"kind": "ots", "set": "station", "time": "day", "s": [0], "who": "lan", "fore_who": "minh"},
+                {"kind": "pov", "set": "street", "time": "night", "s": [1], "who": "minh", "item": "clock"},
+                {
+                    "kind": "split",
+                    "layout": "vertical",
+                    "s": [2],
+                    "left": {"set": "station", "time": "day", "who": "lan", "tag": "GA TAU"},
+                    "right": {"set": "home", "time": "night", "who": "minh", "tag": "NHA"},
+                },
+            ],
+        }
+        tl = Timeline(story, _mini_timing(3, 3.0))
+        discouraged = [w for w in tl.warn if "discouraged in template 'story'" in w]
+        self.assertEqual(discouraged, [])
+
+        whips = render.whip_flags(tl)
+        self.assertEqual(len(whips), 3)
+        self.assertTrue(whips[0])
+
+        shots.load_custom_shots(None)
+        self.assertIn("split", shots.KINDS)
+        self.assertIn("split", shots._BASE_KINDS)
+
+        rendered = {}
+        for layout in ("vertical", "diagonal", "horizontal"):
+            panel_a = {"set": "station", "time": "day", "who": "lan", "tag": "LEFT", "props": [{"icon": "clock", "at": 0}]}
+            panel_b = {"set": "home", "time": "night", "who": "minh", "tag": "RIGHT"}
+            spec = {
+                "kind": "split",
+                "layout": layout,
+                "s": [0],
+                "left": panel_a,
+                "right": panel_b,
+            }
+            if layout == "horizontal":
+                spec = {"kind": "split", "layout": "horizontal", "s": [0], "top": panel_a, "bottom": panel_b}
+            shot = self._build_shot(spec)
+            self.assertEqual(shot.kind, "split")
+            self.assertAlmostEqual(shot.vig, 0.52, places=3)
+            self.assertFalse(shot.dark_ok)
+            self.assertFalse(shot.light_on())
+            self.assertAlmostEqual(shot.default_zoom(), 1.04, places=3)
+            self.assertEqual(len(shot.actors), 2)
+
+            fr = render.Frame()
+            render.draw_frame(shot, fr, shot.f0 + 1, False, False)
+            self.assertGreater(int(fr.buf[..., :3].sum()), 0)
+            rendered[layout] = fr.buf[..., :3].copy()
+
+        self.assertGreater(int((rendered["vertical"] != rendered["diagonal"]).sum()), 0)
+        self.assertGreater(int((rendered["vertical"] != rendered["horizontal"]).sum()), 0)
+
+    def test_load_project_validates_fore_who_and_split_panel_cast_ids(self):
+        timing = _mini_timing(1, 3.0)
+        bad_stories = [
+            {
+                "title": "BadOTS",
+                "template": "story",
+                "cast": self._CAST,
+                "shots": [{"kind": "ots", "set": "cafe", "s": [0], "who": "lan", "fore_who": "ghost"}],
+            },
+            {
+                "title": "BadSplitWho",
+                "template": "story",
+                "cast": self._CAST,
+                "shots": [{
+                    "kind": "split",
+                    "s": [0],
+                    "left": {"set": "office", "who": "ghost"},
+                    "right": {"set": "home", "who": "minh"},
+                }],
+            },
+            {
+                "title": "BadSplitChars",
+                "template": "story",
+                "cast": self._CAST,
+                "shots": [{
+                    "kind": "split",
+                    "layout": "horizontal",
+                    "s": [0],
+                    "top": {"set": "office", "who": "lan"},
+                    "bottom": {"set": "home", "chars": [{"id": "ghost"}]},
+                }],
+            },
+        ]
+        for idx, story in enumerate(bad_stories):
+            with self.subTest(case=idx):
+                with tempfile.TemporaryDirectory() as tmp:
+                    with open(os.path.join(tmp, "story.json"), "w", encoding="utf-8") as f:
+                        json.dump(story, f)
+                    with open(os.path.join(tmp, "timing.json"), "w", encoding="utf-8") as f:
+                        json.dump(timing, f)
+                    with self.assertRaises(SystemExit) as ctx:
+                        render.load_project(tmp)
+                    self.assertIn("ghost", str(ctx.exception))
+
+    def test_check_framing_variety_warns_on_four_identical_set_angle_shots(self):
+        four_same = _mini_story([
+            {"kind": "wide", "set": "office", "angle": "eye", "s": [0], "chars": [{"id": "an"}]},
+            {"kind": "medium", "set": "office", "angle": "eye", "s": [1], "who": "an"},
+            {"kind": "closeup", "set": "office", "angle": "eye", "s": [2], "who": "an"},
+            {"kind": "wide", "set": "office", "angle": "eye", "s": [3], "chars": [{"id": "an"}]},
+        ])
+        tl_bad = Timeline(four_same, _mini_timing(4, 2.5))
+        variety_warns = [w for w in tl_bad.warn if "four consecutive shots share identical set 'office' and angle 'eye'" in w]
+        self.assertTrue(variety_warns, f"Expected framing variety warning, got: {tl_bad.warn}")
+
+        varied_angle = _mini_story([
+            {"kind": "wide", "set": "office", "angle": "eye", "s": [0], "chars": [{"id": "an"}]},
+            {"kind": "medium", "set": "office", "angle": "low", "s": [1], "who": "an"},
+            {"kind": "closeup", "set": "office", "angle": "eye", "s": [2], "who": "an"},
+            {"kind": "wide", "set": "office", "angle": "eye", "s": [3], "chars": [{"id": "an"}]},
+        ])
+        tl_angle_ok = Timeline(varied_angle, _mini_timing(4, 2.5))
+        self.assertEqual([w for w in tl_angle_ok.warn if "four consecutive shots share identical set" in w], [])
+
+        varied_ots = _mini_story([
+            {"kind": "wide", "set": "office", "angle": "eye", "s": [0], "chars": [{"id": "an"}]},
+            {"kind": "ots", "set": "office", "angle": "eye", "s": [1], "who": "an", "fore_who": "binh"},
+            {"kind": "closeup", "set": "office", "angle": "eye", "s": [2], "who": "an"},
+            {"kind": "wide", "set": "office", "angle": "eye", "s": [3], "chars": [{"id": "an"}]},
+        ])
+        tl_ots_ok = Timeline(varied_ots, _mini_timing(4, 2.5))
+        self.assertEqual([w for w in tl_ots_ok.warn if "four consecutive shots share identical set" in w], [])
+
+    def test_pov_item_opts_rot_override_safe(self):
+        shot = self._build_shot({
+            "kind": "pov",
+            "set": "street",
+            "time": "day",
+            "s": [0],
+            "who": "minh",
+            "item": "wristwatch",
+            "item_opts": {"start": "08:15", "rate": 0.0, "rot": 15},
+        })
+        fr = render.Frame()
+        render.draw_frame(shot, fr, shot.f0 + 1, False, False)
+        self.assertGreater(int(fr.buf[..., :3].sum()), 0)
 
 
 if __name__ == "__main__":
