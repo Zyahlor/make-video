@@ -484,5 +484,165 @@ class MultiPlaneSetTests(unittest.TestCase):
             )
 
 
+class ContrastAndSafePlacementTests(unittest.TestCase):
+    def _build_shot(self, spec, cast=None):
+        story = _mini_story([spec], cast=cast)
+        tl = Timeline(story, _mini_timing(1, 3.0))
+        built_cast = {k: kit.make_look(v) for k, v in story["cast"].items()}
+        env = _DummyEnv()
+        return shots.build(tl.shots[0], tl, built_cast, env)
+
+    def _assert_readable(self, fg, stroke, scol, bg):
+        from engine.fx import contrast_ratio
+
+        ok_fill = contrast_ratio(fg, bg) >= 4.5
+        ok_stroke = stroke >= 10 and contrast_ratio(scol, bg) >= 4.5
+        self.assertTrue(
+            ok_fill or ok_stroke,
+            f"Style {(fg, stroke, scol)} unreadable on {bg}: fill_cr={contrast_ratio(fg, bg):.2f}, stroke_cr={contrast_ratio(scol, bg):.2f}",
+        )
+
+    def test_light_text_on_cream_bg_auto_enforces_contrast(self):
+        from engine.fx import contrast_ratio, ensure_readable_style
+
+        self.assertLess(contrast_ratio("#FFF6DC", "#F3E6C8"), 1.5)
+
+        fg1, st1, sc1 = ensure_readable_style("#FFF6DC", "#F3E6C8", stroke=0)
+        self._assert_readable(fg1, st1, sc1, "#F3E6C8")
+
+        fg2, st2, sc2 = ensure_readable_style(kit.LIME, "#F3E6C8", stroke=0)
+        self._assert_readable(fg2, st2, sc2, "#F3E6C8")
+
+        fg3, st3, sc3 = ensure_readable_style(kit.LIME, "#F3E6C8", stroke=4)
+        self._assert_readable(fg3, st3, sc3, "#F3E6C8")
+        self.assertGreaterEqual(st3, 12.0)
+        self.assertEqual(fg3, kit.LIME)
+        self.assertEqual(sc3, kit.INK)
+
+        fg4, st4, sc4 = ensure_readable_style(kit.INK, "#0A1136", stroke=0)
+        self._assert_readable(fg4, st4, sc4, "#0A1136")
+        self.assertEqual(fg4, kit.CREAM)
+
+    def test_avoid_boxes_moves_label_off_actor_face_and_sign(self):
+        from engine.fx import avoid_boxes
+
+        forbidden = [(860, 260, 1060, 480), (1150, 180, 1600, 320)]
+        w, h = 320, 90
+        nx, ny = avoid_boxes(960, 360, w, h, forbidden)
+        placed = (nx - w / 2, ny - h / 2, nx + w / 2, ny + h / 2)
+        for fb in forbidden:
+            self.assertFalse(
+                _boxes_intersect(placed, fb),
+                f"Placed box {placed} intersects forbidden {fb}",
+            )
+        self.assertGreaterEqual(placed[0], 80.0)
+        self.assertGreaterEqual(placed[1], 70.0)
+        self.assertLessEqual(placed[2], kit.W - 80.0)
+        self.assertLessEqual(placed[3], kit.H - 90.0)
+
+    def test_avoid_boxes_keeps_clear_position_unchanged(self):
+        from engine.fx import avoid_boxes
+
+        forbidden = [(860, 260, 1060, 480), (1150, 180, 1600, 320)]
+        nx, ny = avoid_boxes(360, 200, 280, 80, forbidden)
+        self.assertEqual((nx, ny), (360, 200))
+
+    def test_icon_and_counter_render_with_contrast_guard(self):
+        fr = render.Frame()
+        icon_shot = self._build_shot({
+            "kind": "icon",
+            "color": "#F3E6C8",
+            "s": [0],
+            "icons": [{"name": "bulb", "label": "IDEAS", "at": 0.0}],
+        })
+        render.draw_frame(icon_shot, fr, icon_shot.f0 + 5, False, False)
+        self.assertTrue(fr.buf[..., :3].any())
+        # Caption alpha starts at +0.05 (so clearly visible by frame 5 / 0.167s) in dark INK
+        cap_patch = _rgb_patch(fr.buf, 820, 815, 1100, 915)
+        self.assertTrue(((cap_patch[..., 0] < 160) & (cap_patch[..., 1] < 160) & (cap_patch[..., 2] < 160)).any(),
+                        "Expected Icon caption to be visible in dark ink early at +0.167s")
+
+        counter_shot = self._build_shot({
+            "kind": "counter",
+            "color": "#F3E6C8",
+            "s": [0],
+            "value": {"from": 0, "to": 120, "prefix": "$", "at": 0.0},
+            "caption": "TOTAL COST",
+        })
+        render.draw_frame(counter_shot, fr, counter_shot.f0 + 25, False, False)
+        self.assertTrue(fr.buf[..., :3].any())
+        # Counter LIME number on cream #F3E6C8 must have dark INK stroke pixels around y=470
+        # (after finish() bloom+lift, INK ~(24,22,27) lands well below 130 while cream/LIME are >180 in G)
+        num_patch = _rgb_patch(fr.buf, 740, 260, 1180, 500)
+        self.assertTrue(((num_patch[..., 0] < 130) & (num_patch[..., 1] < 130) & (num_patch[..., 2] < 130)).any(),
+                        "Expected Counter LIME value on cream bg to render with crisp dark INK stroke")
+
+    def test_shot_over_avoids_signs_and_faces_for_unpinned_labels_and_bubbles(self):
+        from engine import fx as fx_mod
+
+        def _sign_set(c, o):
+            c.drawRect(skia.Rect(-500, -300, kit.W + 500, kit.H + 300), kit.fp("#F3E6C8"))
+            return {
+                "floor": 1010,
+                "ambient": None,
+                "lights": [],
+                "bulbs": [],
+                "signs": [(1200.0, 240.0, 1700.0, 420.0)],
+            }
+
+        with mock.patch.dict(shots.SETS, {"_test_sign_set": _sign_set}):
+            shot = self._build_shot({
+                "kind": "wide",
+                "set": "_test_sign_set",
+                "time": "day",
+                "allow_labels": True,
+                "s": [0],
+                "chars": [{"id": "customer", "x": 500, "y": 1010}],
+                "labels": [
+                    {"text": "BIG SIGN", "at": 0.0},
+                    {"text": "PINNED", "x": 1440, "y": 330, "at": 0.0},
+                ],
+                "bubble": {"who": "customer", "text": "WHOA", "at": 0.0},
+            })
+
+        pop_calls = []
+        bub_calls = []
+        orig_pop = shots.poplabel
+        orig_bub = shots.bubble
+
+        def _cap_pop(*args, **kwargs):
+            pop_calls.append((args, kwargs))
+            return orig_pop(*args, **kwargs)
+
+        def _cap_bub(*args, **kwargs):
+            bub_calls.append((args, kwargs))
+            return orig_bub(*args, **kwargs)
+
+        _, surf = kit.np_surface(kit.W, kit.H)
+        with mock.patch.object(shots, "poplabel", side_effect=_cap_pop), \
+             mock.patch.object(shots, "bubble", side_effect=_cap_bub):
+            shot.over(surf.getCanvas(), shot.t0 + 1.0)
+
+        self.assertEqual(len(pop_calls), 2)
+        self.assertEqual(len(bub_calls), 1)
+        # First label was unpinned (default x=1440, y=330 right inside sign box 1200..1700, 240..420)
+        unpinned_x, unpinned_y = pop_calls[0][0][2], pop_calls[0][0][3]
+        self.assertFalse(
+            1200.0 <= unpinned_x <= 1700.0 and 240.0 <= unpinned_y <= 420.0,
+            f"Expected unpinned label moved outside sign box, got ({unpinned_x}, {unpinned_y})",
+        )
+        # Second label was pinned at (1440, 330)
+        self.assertEqual((pop_calls[1][0][2], pop_calls[1][0][3]), (1440, 330))
+        # bg kwarg was forwarded
+        self.assertIsNotNone(pop_calls[0][1].get("bg"))
+        # Bubble was unpinned and moved clear of actor head and sign
+        bx, by = bub_calls[0][0][1], bub_calls[0][0][2]
+        bub_box = (bx - 280, by - 180, bx + 280, by + 180)
+        a = shot.actors[0]
+        face_box = (a.head[0] - 130 * a.s, a.head[1] - 140 * a.s, a.head[0] + 130 * a.s, a.head[1] + 160 * a.s)
+        self.assertFalse(_boxes_intersect(bub_box, face_box), f"Bubble {bub_box} overlaps face {face_box}")
+        self.assertFalse(_boxes_intersect(bub_box, (1200.0, 240.0, 1700.0, 420.0)), f"Bubble {bub_box} overlaps sign")
+
+
 if __name__ == "__main__":
     unittest.main()

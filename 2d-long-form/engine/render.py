@@ -158,7 +158,7 @@ def seg_hash(tl, i, whips):
     return hashlib.md5(h.encode()).hexdigest()[:12]
 
 
-VERSION = "rm7-props-v2"
+VERSION = "rm8-layers-contrast"
 SEGS = "segs" if RES == 1080 else f"segs{RES}"
 
 

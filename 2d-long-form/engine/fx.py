@@ -4,12 +4,146 @@ import skia
 from .kit import *
 
 
-def poplabel(c, s, x, y, u, size=120, v=LIME, rot=-5, font=None, stroke=15, max_w=900):
+def _to_rgb(color: str | tuple[int, int, int]) -> tuple[int, int, int]:
+    if isinstance(color, str):
+        return rgb(color)
+    return int(color[0]), int(color[1]), int(color[2])
+
+
+def luminance(color: str | tuple[int, int, int]) -> float:
+    """Return WCAG relative luminance in [0, 1] for a hex string, named color, or (r, g, b) tuple."""
+    r, g, b = _to_rgb(color)
+
+    def _lin(ch: int) -> float:
+        c = max(0.0, min(1.0, ch / 255.0))
+        return c / 12.92 if c <= 0.03928 else ((c + 0.055) / 1.055) ** 2.4
+
+    return 0.2126 * _lin(r) + 0.7152 * _lin(g) + 0.0722 * _lin(b)
+
+
+def contrast_ratio(fg: str | tuple, bg: str | tuple) -> float:
+    """Return WCAG contrast ratio (>= 1.0) between foreground and background colors."""
+    l1 = luminance(fg)
+    l2 = luminance(bg)
+    if l1 < l2:
+        l1, l2 = l2, l1
+    return (l1 + 0.05) / (l2 + 0.05)
+
+
+def ensure_readable_style(
+    fg: str | tuple,
+    bg: str | tuple,
+    stroke: float = 0.0,
+    stroke_col: str | tuple = INK,
+) -> tuple[str | tuple, float, str | tuple]:
+    """Ensure text achieves >= 4.5:1 WCAG contrast via fill or >= 10 px high-contrast stroke."""
+    if contrast_ratio(fg, bg) >= 4.5:
+        return fg, stroke, stroke_col
+    if stroke >= 10 and contrast_ratio(stroke_col, bg) >= 4.5:
+        return fg, stroke, stroke_col
+
+    if luminance(bg) >= 0.45:
+        if stroke > 0 and contrast_ratio(fg, INK) >= 3.0 and contrast_ratio(INK, bg) >= 4.5:
+            return fg, max(float(stroke), 12.0), INK
+        return INK, stroke, stroke_col
+
+    if stroke > 0 and luminance(fg) >= 0.45 and contrast_ratio(INK, bg) >= 4.5:
+        return fg, max(float(stroke), 12.0), INK
+    if contrast_ratio(CREAM, bg) >= 4.5:
+        return CREAM, stroke, stroke_col
+    if contrast_ratio(INK, bg) >= 4.5:
+        return INK, stroke, stroke_col
+    fallback = "#FFFFFF" if contrast_ratio("#FFFFFF", bg) >= contrast_ratio("#000000", bg) else "#000000"
+    return fallback, stroke, stroke_col
+
+
+def _overlap_area(box: tuple[float, float, float, float], forbidden: list[tuple[float, float, float, float]]) -> float:
+    ax0, ay0, ax1, ay1 = box
+    total = 0.0
+    for rx0, ry0, rx1, ry1 in forbidden:
+        ix = min(ax1, rx1) - max(ax0, rx0)
+        if ix > 0.0:
+            iy = min(ay1, ry1) - max(ay0, ry0)
+            if iy > 0.0:
+                total += ix * iy
+    return total
+
+
+def avoid_boxes(
+    x: float,
+    y: float,
+    w: float,
+    h: float,
+    forbidden: list[tuple[float, float, float, float]],
+    bounds: tuple[float, float, float, float] = (80.0, 70.0, W - 80.0, H - 90.0),
+) -> tuple[float, float]:
+    """Return closest center (nx, ny) keeping box inside bounds and clear of forbidden rects."""
+    bx0, by0, bx1, by1 = bounds
+    hw, hh = w * 0.5, h * 0.5
+    min_x, max_x = bx0 + hw, bx1 - hw
+    min_y, max_y = by0 + hh, by1 - hh
+
+    def _clamp(px: float, py: float) -> tuple[float, float]:
+        nx = (bx0 + bx1) * 0.5 if min_x > max_x else max(min_x, min(max_x, float(px)))
+        ny = (by0 + by1) * 0.5 if min_y > max_y else max(min_y, min(max_y, float(py)))
+        return nx, ny
+
+    cx, cy = _clamp(x, y)
+    if not forbidden or _overlap_area((cx - hw, cy - hh, cx + hw, cy + hh), forbidden) == 0.0:
+        return cx, cy
+
+    candidates: list[tuple[float, float]] = []
+    for d in (80.0, 140.0, 200.0, 280.0, 360.0, 460.0, 580.0, 720.0):
+        candidates.extend(((cx, cy - d), (cx, cy + d), (cx - d, cy), (cx + d, cy)))
+    for dx in (-420.0, -240.0, 240.0, 420.0):
+        for dy in (-220.0, -110.0, 110.0, 220.0):
+            candidates.append((cx + dx, cy + dy))
+    margin = 16.0
+    for rx0, ry0, rx1, ry1 in forbidden:
+        candidates.extend((
+            (cx, ry0 - hh - margin),
+            (cx, ry1 + hh + margin),
+            (rx0 - hw - margin, cy),
+            (rx1 + hw + margin, cy),
+        ))
+    for fx in (0.18, 0.35, 0.5, 0.65, 0.82):
+        for fy in (0.18, 0.38, 0.62, 0.82):
+            candidates.append((lerp(bx0, bx1, fx), lerp(by0, by1, fy)))
+
+    seen: set[tuple[float, float]] = set()
+    best_clear: tuple[float, tuple[float, float]] | None = None
+    best_overlap: tuple[float, float, tuple[float, float]] | None = None
+    for raw_x, raw_y in candidates:
+        pt = _clamp(raw_x, raw_y)
+        if pt in seen:
+            continue
+        seen.add(pt)
+        nx, ny = pt
+        area = _overlap_area((nx - hw, ny - hh, nx + hw, ny + hh), forbidden)
+        dist2 = (nx - cx) ** 2 + (ny - cy) ** 2
+        if area == 0.0:
+            if best_clear is None or dist2 < best_clear[0]:
+                best_clear = (dist2, pt)
+        elif best_clear is None:
+            key = (area, dist2)
+            if best_overlap is None or key < (best_overlap[0], best_overlap[1]):
+                best_overlap = (area, dist2, pt)
+
+    if best_clear is not None:
+        return best_clear[1]
+    return best_overlap[2] if best_overlap is not None else (cx, cy)
+
+
+def poplabel(c, s, x, y, u, size=120, v=LIME, rot=-5, font=None, stroke=15, max_w=900, bg=None):
     """u = seconds since the label's cue (<=0 hidden)."""
     if u <= 0: return
     size = fit_size(s, size, max_w, font); pu = pop(min(u / .3, 1))
+    st = stroke if font is None else 0
+    scol = INK
+    if bg is not None:
+        v, st, scol = ensure_readable_style(v, bg, stroke=st, stroke_col=scol)
     c.save(); c.translate(x, y); c.rotate(rot); c.scale(pu, pu)
-    label(c, s, 0, 0, size, v, font=font, align='center', stroke=stroke if font is None else 0, skew=-0.14 if font is None else 0); c.restore()
+    label(c, s, 0, 0, size, v, font=font, align='center', stroke=st, stroke_col=scol, skew=-0.14 if font is None else 0); c.restore()
 
 
 def stamp(c, txt, x, y, u, rot=-10, size=150, v=RED, max_w=1100):

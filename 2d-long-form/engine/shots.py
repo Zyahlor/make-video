@@ -5,10 +5,10 @@ import skia
 from .kit import *
 from .sets import SETS, block
 from .props import DOCS, draw_prop, sleeve, bills, arrow
-from .fx import poplabel, stamp, tag, lower_third, typed, ring, bubble, number_badge
+from .fx import poplabel, stamp, tag, lower_third, typed, ring, bubble, number_badge, avoid_boxes, contrast_ratio, ensure_readable_style
 from .templates import allow_poplabels
 from .interactions import anchor_xy, prepare_interactions, draw_interactions
-from .layers import BEHIND_SEATS, build_scene_layers, composite_world, draw_set_flat, is_behind_seat
+from .layers import build_scene_layers, composite_world, draw_set_flat, is_behind_seat
 
 PADX, PADY = 420, 260
 LABEL_SLOTS = [(330, -5), (560, 4), (780, -3), (200, 5)]
@@ -207,7 +207,7 @@ class Shot:
         self.labels = []
         for i, L in enumerate(self.spec.get("labels", [])):
             y, rot = LABEL_SLOTS[i % len(LABEL_SLOTS)]
-            self.labels.append(dict(L, t=self.cue(L.get("at"), .25 + .2 * i), y=L.get("y", y), rot=L.get("rot", rot)))
+            self.labels.append(dict(L, t=self.cue(L.get("at"), .25 + .2 * i), y=L.get("y", y), rot=L.get("rot", rot), _pinned=("x" in L and "y" in L)))
             self.events.append(("pop", self.labels[-1]["t"]))
         st = self.spec.get("stamp")
         if st:
@@ -277,20 +277,47 @@ class Shot:
 
     def label_max_w(self, x): return max(400, min(1500, 2 * min(x, W - x) - 140))
 
+    def _infer_bg_color(self):
+        if self.spec.get("color"):
+            return colr(self.spec["color"], "#F3E6C8")
+        if self.setname == "black":
+            return "#000000"
+        if self.setname in ("void", None) and not self.night:
+            return "#F3E6C8"
+        return "#0A1136" if self.night else "#D9C6A5"
+
     def over(self, c, t):
         show_labels = allow_poplabels(self.tl.story) or bool(self.spec.get("allow_labels"))
-        for L in self.labels:
+        signs = self.layers.signs if self.layers else (self.info or {}).get("signs", [])
+        forbidden = list(signs) + [
+            (a.head[0] - 130 * a.s, a.head[1] - 140 * a.s, a.head[0] + 130 * a.s, a.head[1] + 160 * a.s)
+            for a in self.actors
+        ]
+        bg_col = self._infer_bg_color()
+        for idx, L in enumerate(self.labels):
             if not (show_labels or L.get("force")): continue
-            font = MARKER if L.get("font") == "marker" else None; x = L.get("x", self.label_x()); mw = L.get("max_w", self.label_max_w(x))
-            poplabel(c, L["text"], x, L["y"], t - L["t"], L.get("size", 120), colr(L.get("color"), LIME if len(self.labels) < 2 or self.labels.index(L) % 2 else CREAM), L["rot"], font, max_w=mw)
+            font = MARKER if L.get("font") == "marker" else None; x = L.get("x", self.label_x()); y = L["y"]
+            mw = L.get("max_w", self.label_max_w(x))
+            if not L.get("_pinned", "x" in L and "y" in L):
+                sz = fit_size(L["text"], L.get("size", 120), mw, font)
+                lw_est = min(mw, max(160.0, text_w(L["text"], sz, font) + 40.0))
+                lh_est = max(80.0, sz * 1.15)
+                x, y = avoid_boxes(x, y, lw_est, lh_est, forbidden)
+                mw = L.get("max_w", self.label_max_w(x))
+                forbidden.append((x - lw_est * 0.5, y - lh_est * 0.5, x + lw_est * 0.5, y + lh_est * 0.5))
+            poplabel(c, L["text"], x, y, t - L["t"], L.get("size", 120), colr(L.get("color"), LIME if len(self.labels) < 2 or idx % 2 else CREAM), L["rot"], font, max_w=mw, bg=bg_col)
         if self.stamp:
             s = self.stamp; x = s.get("x", self.label_x()); mw = max(400, min(1100, 2 * min(x, W - x) - 260))
             stamp(c, s["text"], x, s.get("y", 640 if self.labels else 420), (t - s["t"]) / .9, s.get("rot", -9), s.get("size", 130), colr(s.get("color"), RED), max_w=mw)
         b = self.spec.get("bubble")
         if b:
             a = self.actor(b.get("who")); tb = self.cue(b.get("at"), .1)
-            hx_, hy_ = (a.head if a else (960, 600)); bx = b.get("x", hx_ + (380 if hx_ < 1000 else -380)); by = b.get("y", max(220, hy_ - 260))
-            bubble(c, bx, by, b.get("w", 560), b.get("h", 360), t - tb, b.get("text"), b.get("icon"), (hx_ + (60 if bx > hx_ else -60), hy_ - 60), t, b.get("thought", True), project_dir=self.tl.project_dir)
+            hx_, hy_ = (a.head if a else (960, 600))
+            bw, bh = b.get("w", 560), b.get("h", 360)
+            bx = b.get("x", hx_ + (380 if hx_ < 1000 else -380)); by = b.get("y", max(220, hy_ - 260))
+            if not ("x" in b and "y" in b):
+                bx, by = avoid_boxes(bx, by, bw, bh, forbidden)
+            bubble(c, bx, by, bw, bh, t - tb, b.get("text"), b.get("icon"), (hx_ + (60 if bx > hx_ else -60), hy_ - 60), t, b.get("thought", True), project_dir=self.tl.project_dir)
 
     def screen(self, c, t):
         has_tag = bool(self.spec.get("tag"))
@@ -794,11 +821,17 @@ class Counter(Shot):
         val = lerp(v.get("from", 0), v["to"], u); txt = f"{v.get('prefix', '')}{nf(val)}{v.get('suffix', '')}"
         full = f"{v.get('prefix', '')}{nf(v['to'])}{v.get('suffix', '')}"; size = fit_size(full, 240, 1500, MARKER); pu = pop(K(t, self.ct, .3))
         y = 470 if self.cmp or self.spec.get("caption") else 600
-        c.save(); c.translate(960, y); c.rotate(-3); c.scale(pu, pu); label(c, txt, 0, 0, size, colr(v.get("color"), LIME), font=MARKER, align='center', stroke=0, skew=0)
+        bg_col = self.spec.get("color", "#F3E6C8")
+        raw_num_col = colr(v.get("color"), LIME)
+        num_stroke = 12 if contrast_ratio(raw_num_col, bg_col) < 4.5 else 0
+        num_col, num_stroke, num_scol = ensure_readable_style(raw_num_col, bg_col, stroke=num_stroke)
+        c.save(); c.translate(960, y); c.rotate(-3); c.scale(pu, pu); label(c, txt, 0, 0, size, num_col, font=MARKER, align='center', stroke=num_stroke, stroke_col=num_scol, skew=0)
         c.restore()
         if self.spec.get("icon"): draw_prop(c, self.spec["icon"], 300, 560, .9 * back(K(t, self.ct, .4), 1.5), t, project_dir=self.tl.project_dir)
         cap = self.spec.get("caption")
-        if cap: label(c, cap, 960, y + 130, fit_size(cap, 80, 1500), INK, align='center', skew=-0.1, alpha=K(t, self.ct + .3, .3))
+        if cap:
+            cap_col, cap_stroke, cap_scol = ensure_readable_style(INK, bg_col, stroke=0)
+            label(c, cap, 960, y + 130, fit_size(cap, 80, 1500), cap_col, align='center', stroke=cap_stroke, stroke_col=cap_scol, skew=-0.1, alpha=K(t, self.ct + .3, .3))
         if self.cmp and t >= self.cmp["t"]:
             k = back(K(t, self.cmp["t"], .35), 1.4); c.save(); c.translate(960, 860); c.scale(k, k); c.rotate(2)
             s_ = self.cmp["text"]; size = fit_size(s_, 70, 1400); w = text_w(s_, size)
@@ -823,13 +856,15 @@ class Icon(Shot):
 
     def world(self, c, t):
         super().world(c, t)
+        bg_col = self.spec.get("color", "#F3E6C8")
+        cap_col, cap_stroke, cap_scol = ensure_readable_style(INK, bg_col, stroke=0)
         for d in self.icons:
             if t < d["t"]: continue
             k = back(K(t, d["t"], .4), 1.6); fl = 8 * math.sin((t - d["t"]) * 2.2); sc = d.get("s", 1.6 if len(self.icons) == 1 else 1.2 if len(self.icons) == 2 else .95)
             draw_prop(c, d["name"], d["x"], d["y"] + fl, sc * k, t, project_dir=self.tl.project_dir, **{x: v for x, v in d.items() if x not in ("name", "x", "y", "s", "at", "t", "label", "project_dir")})
             if d.get("label"):
                 s_ = d["label"]; mw = {1: 900, 2: 560, 3: 410}.get(len(self.icons), 320)
-                label(c, s_, d["x"], d["y"] + 210 * sc + 70, fit_size(s_, 80, mw), INK, align='center', skew=-0.1, alpha=K(t, d["t"] + .2, .2))
+                label(c, s_, d["x"], d["y"] + 210 * sc + 70, fit_size(s_, 80, mw), cap_col, align='center', stroke=cap_stroke, stroke_col=cap_scol, skew=-0.1, alpha=K(t, d["t"] + .05, .2))
 
     def label_x(self): return 960 if len(self.icons) > 1 else 1440
 
