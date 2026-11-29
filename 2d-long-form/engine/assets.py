@@ -69,43 +69,46 @@ def _normalize_svg_bytes(svg_bytes: bytes, bucket: int) -> bytes:
     return ET.tostring(root, encoding="utf-8")
 
 
-def load_raster_prop(kind: str, path: str, target_px: int = 360) -> skia.Image:
+def load_raster_prop(kind: str, path: str | None, target_px: int = 360) -> skia.Image:
     """Load and cache a rasterized SVG or decoded PNG/WebP prop as a skia.Image."""
-    mtime_ns = os.stat(path).st_mtime_ns
+    if kind not in ("project_png", "project_svg", "core_svg"):
+        raise ValueError(f"unsupported raster prop kind: {kind!r}")
+    if not path:
+        raise ValueError(f"missing path for raster prop kind: {kind!r}")
+
+    norm_path = os.path.abspath(path)
+    mtime_ns = os.stat(norm_path).st_mtime_ns
 
     if kind == "project_png":
-        key = (path, mtime_ns, 0)
+        key = (norm_path, mtime_ns, 0)
         cached = _RASTER_CACHE.get(key)
         if cached is not None:
             return cached
-        img = skia.Image.open(path)
+        img = skia.Image.open(norm_path)
         if img is None:
-            raise ValueError(f"failed to load raster prop: {path}")
+            raise ValueError(f"failed to load raster prop: {norm_path}")
         _RASTER_CACHE[key] = img
         return img
 
-    if kind in ("project_svg", "core_svg"):
-        bucket = _quantize_bucket(target_px)
-        key = (path, mtime_ns, bucket)
-        cached = _RASTER_CACHE.get(key)
-        if cached is not None:
-            return cached
-        with open(path, "rb") as f:
-            raw = f.read()
-        norm_bytes = _normalize_svg_bytes(raw, bucket)
-        dom = skia.SVGDOM.MakeFromStream(skia.MemoryStream(norm_bytes))
-        if dom is None:
-            raise ValueError(f"failed to parse SVG prop: {path}")
-        dom.setContainerSize(skia.Size(bucket, bucket))
-        surf = skia.Surface(bucket, bucket)
-        canvas = surf.getCanvas()
-        canvas.clear(skia.ColorTRANSPARENT)
-        dom.render(canvas)
-        img = surf.makeImageSnapshot()
-        _RASTER_CACHE[key] = img
-        return img
-
-    raise ValueError(f"unsupported raster prop kind: {kind!r}")
+    bucket = _quantize_bucket(target_px)
+    key = (norm_path, mtime_ns, bucket)
+    cached = _RASTER_CACHE.get(key)
+    if cached is not None:
+        return cached
+    with open(norm_path, "rb") as f:
+        raw = f.read()
+    norm_bytes = _normalize_svg_bytes(raw, bucket)
+    dom = skia.SVGDOM.MakeFromStream(skia.MemoryStream(norm_bytes))
+    if dom is None:
+        raise ValueError(f"failed to parse SVG prop: {norm_path}")
+    dom.setContainerSize(skia.Size(bucket, bucket))
+    surf = skia.Surface(bucket, bucket)
+    canvas = surf.getCanvas()
+    canvas.clear(skia.ColorTRANSPARENT)
+    dom.render(canvas)
+    img = surf.makeImageSnapshot()
+    _RASTER_CACHE[key] = img
+    return img
 
 
 def project_assets_digest(project_dir: str | None) -> str:

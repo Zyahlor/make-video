@@ -93,6 +93,12 @@ class Phase1PropsTests(unittest.TestCase):
                 f.write(b'<svg viewBox="0 0 100 100"><rect width="100" height="100" fill="#FFD447"/></svg>')
             self.assertEqual(assets.resolve_prop_source("bulb", tmp), ("project_svg", bulb_svg))
 
+    def test_load_raster_prop_rejects_non_raster_kinds(self):
+        for kind, path in (("missing", None), ("legacy", "bulb"), ("smart", "clock")):
+            with self.subTest(kind=kind, path=path):
+                with self.assertRaises(ValueError):
+                    assets.load_raster_prop(kind, path)
+
 
 if __name__ == "__main__":
     unittest.main()
