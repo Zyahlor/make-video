@@ -30,6 +30,8 @@ NAMES = {
     "lighthouse": "Ngọn hải đăng", "coast": "Bờ biển",
     "workshop": "Tiệm thợ thủ công", "post_counter": "Quầy bưu điện",
     "station_room": "Phòng thư ga núi", "keeper_house": "Nhà dưới chân tháp",
+    "convenience_store": "Cửa hàng tiện lợi 24H", "cybercafe": "Quán Net 24H", "classroom": "Phòng học Đại học",
+    "alley_door": "Hẻm sau cửa sắt", "gas_station": "Cây xăng 24H", "bunker": "Hầm trú ẩn tầng -2",
 }
 
 

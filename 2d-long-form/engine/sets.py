@@ -257,6 +257,7 @@ def set_office(c, o):
                 anchors={'desk': (1480, 770), 'desk_back': (1520, 895), 'window': (475, 420), 'floor_center': (960, 1024)},
                 far_fn=_draw_office_far,
                 occluders=[(955.0, _draw_office_desk)],
+                indoor=True, windows=[(150.0, 96.0, 800.0, 640.0)],
                 signs=[(1500.0, 170.0, 1640.0, 340.0)],
                 fixtures=[(1624.0, 580.0, 1856.0, 776.0), (1268.0, 188.0, 1392.0, 312.0), (990.0, 190.0, 1160.0, 400.0)])
 
@@ -511,6 +512,7 @@ def set_cafe(c, o):
                 anchors={'counter': (1370, 720), 'counter_back': (1400, 885), 'table_left': (500, 960), 'table_right': (760, 960)},
                 far_fn=_draw_cafe_far,
                 occluders=[(950.0, _draw_cafe_counter)],
+                indoor=True, windows=[(160.0, 130.0, 800.0, 690.0)],
                 signs=[(1000.0, 210.0, 1770.0, 700.0)],
                 fixtures=fixtures)
 
@@ -1174,9 +1176,329 @@ def set_keeper_house(c, o):
                 occluders=[(955.0, _draw_keeper_table)])
 
 
+def set_convenience_store(c, o):
+    """24H urban convenience store with panoramic glass storefront, cooler fridge, shelves, and glass_state."""
+    time = o.get('time', 'night'); seed = o.get('seed', 24)
+    glass_state = str(o.get('glass_state') or 'clean').lower()
+    sign_txt = o.get('sign', '24H TIỆN LỢI')
+
+    # Back/side tiled interior wall & bright linoleum floor
+    wall_col = '#E6E9EC' if time == 'day' else '#273142'
+    c.drawRect(skia.Rect(-900, -600, W + 900, 820), fp(wall_col))
+    # Overhead red-orange convenience store fascia banner
+    rect(c, -200, -40, W + 200, 122, '#C9382B', LW)
+    c.drawRect(skia.Rect(-200, 96, W + 200, 118), fp('#F29F3D'))
+    label(c, sign_txt, 660, 82, fit_size(sign_txt, 58, 960), '#FFFFFF', align='center', stroke=4, stroke_col='#421210')
+
+    # Panoramic storefront glass cutout (x=110..1210, y=145..760)
+    gx0, gy0, gx1, gy1 = 110.0, 145.0, 1210.0, 760.0
+    clear_p = skia.Paint(BlendMode=skia.BlendMode.kClear)
+    c.drawRect(skia.Rect(gx0, gy0, gx1, gy1), clear_p)
+    # Glass reflection sheen or taped cardboard or cracks
+    if glass_state == 'taped':
+        for bx in (150, 440, 730, 980):
+            rect(c, bx, 210, bx + 225, 710, '#8E6B47', LW * 0.7, r=6)
+            line(c, bx - 10, 250, bx + 60, 230, 10, '#C8BA98')
+            line(c, bx + 165, 670, bx + 235, 650, 10, '#C8BA98')
+    else:
+        sheen = skia.Path.Polygon([(gx0 + 40, gy0), (gx0 + 260, gy0), (gx0 + 90, gy1), (gx0, gy1)], True)
+        c.drawPath(sheen, fp('#FFFFFF', 28))
+        c.drawRect(skia.Rect(gx0, gy0, gx1, gy1), fp('#A8D8FF', 22 if time == 'day' else 18))
+        if glass_state == 'cracked':
+            for dx, dy in ((-140, 120), (160, 180), (-210, -80), (180, -110), (40, 260)):
+                line(c, 740, 380, 740 + dx, 380 + dy, 3.5, '#DCEEFF', 195)
+    # Storefront aluminum mullions (stroke only so far_fn street shows cleanly through glass)
+    for mx in (gx0, 475, 845, gx1):
+        line(c, mx, gy0, mx, gy1, 10, '#364152')
+    c.drawRect(skia.Rect(gx0, gy0, gx1, gy1), ink(10, '#2B3442'))
+
+    # Right-side illuminated drink cooler fridge
+    rect(c, 1280, 165, 1820, 810, '#1B2A3B', LW, r=10)
+    rect(c, 1306, 195, 1794, 740, '#B9E8FF' if time == 'day' else '#3B6E8C', LW * 0.7, r=6)
+    bottle_cols = ('#E5484D', '#35A854', '#F5B82E', '#3A86FF', '#F26B3A')
+    for row_i, sy in enumerate((295, 415, 535, 655)):
+        line(c, 1310, sy, 1790, sy, 6, '#233547')
+        for bi in range(8):
+            bx = 1328 + bi * 56
+            rect(c, bx, sy - 64, bx + 34, sy - 4, bottle_cols[(bi + row_i) % len(bottle_cols)], 3, r=6)
+
+    # Tiled floor
+    c.drawRect(skia.Rect(-900, 820, W + 900, H + 600), fp('#D5DCE2' if time == 'day' else '#2F3847'))
+    line(c, -900, 820, W + 900, 820, LW)
+    for tx in range(-400, 2400, 220):
+        line(c, tx, 820, tx - 180, H + 400, 3, '#9BA6B2' if time == 'day' else '#1E2531')
+
+    # Ceiling fluorescent light bars
+    for lx in (340, 960, 1520):
+        rect(c, lx - 140, 124, lx + 140, 140, '#F5FBFF', 3, r=4)
+
+    def _draw_store_far(fc):
+        window_far(fc, gx0, gy0, gx1, gy1, time, seed=seed)
+
+    def _draw_store_counter(oc):
+        # Low checkout counter on left-center + instant noodle shelf on right
+        rect(oc, 180, 815, 860, 1030, '#D9643A', LW, r=6)
+        rect(oc, 160, 790, 880, 824, '#F4F6F8', LW)
+        # POS cash register screen
+        rect(oc, 260, 705, 410, 790, '#222834', LW * 0.7, r=6)
+        rect(oc, 274, 718, 396, 772, '#4CD99B', 0, r=3)
+
+    win_path = skia.Path(); win_path.addRect(skia.Rect(gx0, gy0, gx1, gy1))
+    return dict(
+        floor=1015, ambient=AMBIENT[time],
+        lights=[('path', win_path, .78, 12), ('pool', 1550, 480, 560, .92), ('pool', 660, 320, 720, .88)],
+        bulbs=[(1550, 460, 420, '#8EE2FF', 75), (660, 145, 520, '#E8F7FF', 70)],
+        spots=[(520, 1015), (1050, 1015), (1400, 1015)],
+        anchors={'counter': (560, 790), 'counter_back': (560, 900), 'cooler': (1550, 820), 'floor_center': (1020, 1015)},
+        far_fn=_draw_store_far,
+        occluders=[(960.0, _draw_store_counter)],
+        indoor=True, windows=[(gx0, gy0, gx1, gy1)],
+        signs=[(240.0, 0.0, 1080.0, 120.0)],
+    )
+
+
+def set_cybercafe(c, o):
+    """Dark acoustic-foam 24H Vietnamese cybercafe with glowing PC monitors, RGB strips, and EXIT door."""
+    time = o.get('time', 'night')
+    # Dark charcoal acoustic panel wall
+    c.drawRect(skia.Rect(-900, -600, W + 900, 820), fp('#171B26'))
+    for gx in range(-300, 2200, 140):
+        for gy in range(0, 780, 140):
+            rect(c, gx + 8, gy + 8, gx + 132, gy + 132, '#1E2332', 2, r=8, v='#10131C')
+
+    # Framed COMBO poster on left wall
+    rect(c, 110, 170, 450, 560, '#2B1822', LW, r=8)
+    rect(c, 130, 190, 430, 540, '#3D1E2E', 3, r=4)
+    label(c, 'COMBO ĐÊM', 280, 285, 42, '#FFE066', align='center')
+    label(c, '22:00 - 06:00', 280, 345, 34, '#70E1FF', align='center')
+    label(c, 'MÌ TRỨNG + STING', 280, 440, 28, '#FFFFFF', align='center')
+
+    # Glowing green EXIT sign & steel door on right
+    rect(c, 1460, 230, 1760, 820, '#252B3B', LW)
+    rect(c, 1495, 275, 1725, 510, '#1B202D', 4)
+    circ(c, 1510, 565, 12, '#A0AAB8', 3)
+    rect(c, 1515, 130, 1705, 205, '#0F3D29', LW * 0.8, r=8)
+    label(c, 'EXIT', 1610, 184, 46, '#3DFF9A', align='center', stroke=3, stroke_col='#072015')
+
+    # Dark floor
+    c.drawRect(skia.Rect(-900, 820, W + 900, H + 600), fp('#141720'))
+    line(c, -900, 820, W + 900, 820, LW)
+
+    def _draw_pc_row(oc):
+        # Long dark gaming desk with 3 glowing PC monitors
+        rect(oc, 120, 790, 1380, 1020, '#1F2433', LW)
+        rect(oc, 100, 765, 1400, 796, '#2D3448', LW)
+        # RGB edge strip
+        oc.drawRect(skia.Rect(110, 796, 1390, 804), fp('#38E8FF', 210))
+        screen_cols = ('#28B8FF', '#8B5CF6', '#22D399')
+        for idx, mx in enumerate((270, 680, 1090)):
+            rect(oc, mx - 135, 575, mx + 135, 735, '#12151E', LW * 0.8, r=10)
+            rect(oc, mx - 122, 588, mx + 122, 722, screen_cols[idx], 0, r=4)
+            # Stand
+            rect(oc, mx - 16, 735, mx + 16, 765, '#181C26', 3)
+            # Energy drink can
+            rect(oc, mx + 150, 725, mx + 178, 765, '#E53935', 3, r=4)
+
+    return dict(
+        floor=1015, ambient='#2C3658' if time != 'day' else None,
+        lights=[('pool', 1610, 190, 480, .95), ('pool', 680, 660, 720, .88), ('pool', 1090, 660, 520, .82)],
+        bulbs=[(1610, 170, 340, '#28FF9A', 95), (270, 650, 260, '#38C8FF', 65), (680, 650, 280, '#9B6BFF', 65), (1090, 650, 260, '#28FF9A', 60)],
+        spots=[(520, 1015), (960, 1015), (1380, 1015)],
+        anchors={'desk': (680, 765), 'desk_back': (680, 895), 'door': (1610, 820), 'floor_center': (960, 1015)},
+        occluders=[(965.0, _draw_pc_row)],
+        indoor=True, windows=[],
+        signs=[(1515.0, 130.0, 1705.0, 205.0), (110.0, 170.0, 450.0, 560.0)],
+    )
+
+
+def set_classroom(c, o):
+    """University classroom (Room 401) with dynamic chalkboard state, side window, WC doorway, and DOF foreground desks."""
+    time = o.get('time', 'night'); seed = o.get('seed', 401)
+    board_lines = o.get('board_lines') or ['ĐẾM NGƯỢC NGÀY 30', 'NƯỚC: 38 L · MÌ: 12 GÓI', 'NGÀY 19']
+    wall = '#D4D0C2' if time == 'day' else '#3B424D'
+    c.drawRect(skia.Rect(-900, -600, W + 900, 820), fp(wall))
+    # Lower dado wall
+    c.drawRect(skia.Rect(-900, 660, W + 900, 820), fp('#A6A090' if time == 'day' else '#2B313B'))
+    line(c, -900, 660, W + 900, 660, 4, '#242933')
+
+    # Left-side tall classroom window (x=60..390, y=145..660)
+    wx0, wy0, wx1, wy1 = 60.0, 145.0, 390.0, 660.0
+    win = window(c, wx0, wy0, wx1, wy1, time, frame='#44352A', seed=seed, curtains=None, cutout=True)
+
+    # Center green chalkboard with dynamic survival state
+    rect(c, 500, 165, 1460, 620, '#6B4830', LW, r=8)
+    rect(c, 524, 189, 1436, 596, '#1F4232', 4, r=4)
+    # Chalk tray
+    rect(c, 500, 616, 1460, 636, '#875B3D', 4)
+    for idx, txt in enumerate(board_lines[:4]):
+        sz = fit_size(str(txt), 52 if idx == 0 else 42, 860)
+        col_txt = '#FFE88A' if idx == 0 else '#EFF6EE'
+        label(c, str(txt), 980, 275 + idx * 82, sz, col_txt, align='center')
+
+    # Right wall: analog clock & NỘI QUY poster + WC sign near far right
+    wall_clock(c, 1650, 235)
+    rect(c, 1555, 345, 1755, 575, '#EAE3D2', LW * 0.7, r=4)
+    label(c, 'NỘI QUY', 1655, 405, 32, '#2B2B32', align='center')
+    for ly in (445, 480, 515, 545):
+        line(c, 1585, ly, 1725, ly, 4, '#6A655C')
+
+    # Floor
+    c.drawRect(skia.Rect(-900, 820, W + 900, H + 600), fp('#8C877B' if time == 'day' else '#242830'))
+    line(c, -900, 820, W + 900, 820, LW)
+
+    def _draw_class_far(fc):
+        window_far(fc, wx0, wy0, wx1, wy1, time, seed=seed)
+
+    def _draw_class_fg(fgc):
+        # Foreground student desk backs at bottom corners (softly blurred when DOF enabled)
+        rect(fgc, -40, 895, 560, 1140, '#4E3423', LW, r=12)
+        rect(fgc, 1360, 895, 1960, 1140, '#4E3423', LW, r=12)
+
+    return dict(
+        floor=1015, ambient=AMBIENT[time],
+        lights=[('path', win, .82, 12), ('pool', 980, 420, 680, .86)],
+        bulbs=[(980, 155, 460, '#FFF1CC', 65)],
+        spots=[(640, 1015), (980, 1015), (1320, 1015)],
+        anchors={'board': (980, 620), 'window': (225, 440), 'floor_center': (980, 1015)},
+        far_fn=_draw_class_far,
+        fg_fn=_draw_class_fg,
+        indoor=True, windows=[(wx0, wy0, wx1, wy1)],
+        signs=[(500.0, 165.0, 1460.0, 620.0)],
+    )
+
+
+def set_alley_door(c, o):
+    """Rear urban alley at night/dusk with heavy steel back door, red alarm beacon, amber wall bulb, and starry sky."""
+    time = o.get('time', 'night')
+    sky(c, time)
+    # Rear building brick/concrete facade + alley side wall
+    wall_col = '#2E323D' if time != 'day' else '#8C8B84'
+    c.drawRect(skia.Rect(140, 120, W - 140, 860), fp(wall_col))
+    for gy in range(180, 850, 56):
+        line(c, 140, gy, W - 140, gy, 2, shade(wall_col, 0.82))
+    # Left & right dark alley perspective walls
+    poly(c, [(-200, -100), (150, 120), (150, 860), (-200, 1080)], shade(wall_col, 0.65), LW)
+    poly(c, [(W + 200, -100), (W - 150, 120), (W - 150, 860), (W + 200, 1080)], shade(wall_col, 0.65), LW)
+    # Heavy steel rear door centered
+    rect(c, 740, 310, 1180, 860, '#3C4654', LW, r=6)
+    rect(c, 772, 345, 1148, 565, '#303946', 4, r=4)
+    rect(c, 772, 600, 1148, 825, '#303946', 4, r=4)
+    rect(c, 1105, 595, 1142, 632, '#B6C0CC', 3, r=4)  # steel handle
+    # Warm amber wall sconce above door + red emergency alarm strobe
+    circ(c, 960, 228, 22, '#FFE29A', 4)
+    rect(c, 1220, 235, 1275, 295, '#B81D24', 4, r=10)
+    circ(c, 1248, 265, 14, '#FF4D57', 0)
+    # Utility pipes & metal trash bin on left
+    for px in (250, 295):
+        line(c, px, 120, px, 860, 12, '#4A5260')
+    rect(c, 340, 695, 535, 865, '#2A4038', LW, r=8)
+    rect(c, 326, 675, 549, 704, '#365248', LW, r=6)
+    # Wet asphalt alley ground
+    c.drawRect(skia.Rect(-900, 860, W + 900, H + 600), fp('#1B202B' if time != 'day' else '#686D76'))
+    line(c, -900, 860, W + 900, 860, LW)
+    return dict(
+        floor=1015, ambient='#202840' if time != 'day' else None,
+        lights=[('pool', 960, 240, 680, .95), ('pool', 1248, 270, 340, .82)],
+        bulbs=[(960, 228, 420, '#FFB84D', 105), (1248, 265, 260, '#FF3B47', 95)],
+        spots=[(620, 1015), (960, 1015), (1300, 1015)],
+        anchors={'door': (960, 860), 'floor_center': (960, 1015)},
+        indoor=False,
+    )
+
+
+def set_gas_station(c, o):
+    """Vietnamese urban 24H petrol station with iconic blue-orange canopy, illuminated fuel pumps, and night sky."""
+    time = o.get('time', 'night'); seed = o.get('seed', 95)
+    sign_txt = o.get('sign', 'CÂY XĂNG 24H')
+    sky(c, time)
+    # Distant urban skyline silhouette behind forecourt
+    b_col = '#161D2E' if time != 'day' else '#8C9AB0'
+    for bx, bw, bh in ((-60, 220, 320), (190, 180, 410), (410, 240, 270), (700, 190, 360), (960, 230, 300), (1260, 210, 390), (1520, 260, 330), (1800, 220, 380)):
+        rect(c, bx, 740 - bh, bx + bw, 740, b_col, 3)
+        if time != 'day':
+            for wy in range(740 - bh + 28, 710, 46):
+                for wx in range(bx + 24, bx + bw - 32, 42):
+                    if (wx + wy) % 3 != 0:
+                        c.drawRect(skia.Rect(wx, wy, wx + 18, wy + 22), fp('#FFD878', 150))
+    # Asphalt forecourt
+    c.drawRect(skia.Rect(-900, 740, W + 900, H + 600), fp('#232834' if time != 'day' else '#646A74'))
+    line(c, -900, 740, W + 900, 740, LW)
+    # Canopy columns
+    for cx in (320, 1600):
+        rect(c, cx - 28, 260, cx + 28, 860, '#DCE3EC', LW)
+    # Iconic blue-orange canopy roof
+    rect(c, 80, 90, W - 80, 260, '#0E4C92', LW, r=10)
+    c.drawRect(skia.Rect(84, 212, W - 84, 256), fp('#F26B21'))
+    label(c, sign_txt, W * 0.5, 182, fit_size(sign_txt, 62, 1200), '#FFFFFF', align='center', stroke=5, stroke_col='#08284E')
+    # Recessed canopy LED strips
+    for lx in (560, 960, 1360):
+        rect(c, lx - 95, 260, lx + 95, 276, '#F2FAFF', 2, r=4)
+    # Two illuminated fuel pump islands (A95 & DO)
+    for px, fuel_lbl, accent in ((640, 'A95', '#F26B21'), (1280, 'DO', '#1F9D55')):
+        rect(c, px - 130, 835, px + 130, 880, '#8E98A6', LW, r=12)  # concrete island
+        rect(c, px - 72, 470, px + 72, 838, '#E8EEF4', LW, r=10)
+        rect(c, px - 72, 470, px + 72, 536, accent, LW, r=8)
+        label(c, fuel_lbl, px, 518, 36, '#FFFFFF', align='center')
+        rect(c, px - 52, 560, px + 52, 645, '#13202E', 4, r=6)
+        label(c, '00.00', px, 616, 30, '#3DFF9A', align='center')
+        # Fuel hose curve
+        hose = skia.Path(); hose.moveTo(px + 72, 595); hose.quadTo(px + 126, 700, px + 72, 770)
+        c.drawPath(hose, ink(9, '#1A1E28'))
+    return dict(
+        floor=1015, ambient='#1E2A44' if time != 'day' else None,
+        lights=[('pool', 640, 480, 560, .92), ('pool', 1280, 480, 560, .92), ('pool', 960, 290, 720, .88)],
+        bulbs=[(560, 276, 360, '#E8F6FF', 80), (960, 276, 420, '#E8F6FF', 85), (1360, 276, 360, '#E8F6FF', 80)],
+        spots=[(420, 1015), (960, 1015), (1500, 1015)],
+        anchors={'pump_left': (640, 838), 'pump_right': (1280, 838), 'floor_center': (960, 1015)},
+        indoor=False,
+        signs=[(280.0, 90.0, 1640.0, 260.0)],
+    )
+
+
+def set_bunker(c, o):
+    """Underground concrete nuclear/survival bunker with circular steel blast door, pipes, crates, and status panel."""
+    # Raw concrete walls & ceiling structural ribs
+    c.drawRect(skia.Rect(-900, -600, W + 900, 840), fp('#353B45'))
+    for rx in (120, 520, 1400, 1800):
+        rect(c, rx - 32, -100, rx + 32, 840, '#2A3039', 4)
+    # Overhead industrial pipes
+    for py, pcol in ((92, '#5E6875'), (138, '#7A4B38')):
+        line(c, -200, py, W + 200, py, 18, pcol)
+    # Heavy circular steel blast door centered
+    circ(c, 960, 515, 295, '#4A5564', LW * 1.3)
+    circ(c, 960, 515, 245, '#3A4350', 6)
+    circ(c, 960, 515, 68, '#28303B', 6)
+    for ang in range(0, 360, 60):
+        rad = math.radians(ang)
+        line(c, 960, 515, 960 + math.cos(rad) * 66, 515 + math.sin(rad) * 66, 9, '#C0CAD6')
+    # Right status panel (O2 & Power)
+    rect(c, 1465, 290, 1775, 560, '#18202B', LW, r=10)
+    label(c, 'TẦNG -2', 1620, 355, 34, '#FFE26A', align='center')
+    label(c, 'O2: 94%', 1620, 430, 38, '#3DFF9A', align='center')
+    label(c, 'PIN: 62%', 1620, 500, 36, '#70E1FF', align='center')
+    # Left stacked supply crates
+    rect(c, 150, 665, 440, 845, '#685942', LW, r=6)
+    rect(c, 195, 515, 415, 668, '#7B694E', LW, r=6)
+    label(c, 'LƯƠNG THỰC', 305, 608, 28, '#F2E7CF', align='center')
+    # Concrete floor
+    c.drawRect(skia.Rect(-900, 840, W + 900, H + 600), fp('#252A33'))
+    line(c, -900, 840, W + 900, 840, LW)
+    return dict(
+        floor=1015, ambient='#222A3A',
+        lights=[('pool', 960, 480, 660, .88), ('pool', 1620, 420, 360, .85)],
+        bulbs=[(960, 175, 380, '#FFD485', 80), (1620, 425, 240, '#28FF9A', 65)],
+        spots=[(580, 1015), (960, 1015), (1340, 1015)],
+        anchors={'door': (960, 840), 'crates': (305, 515), 'floor_center': (960, 1015)},
+        indoor=True, windows=[],
+        signs=[(1465.0, 290.0, 1775.0, 560.0)],
+    )
+
+
 SETS = dict(corridor=set_corridor, studio=set_studio, downstairs=set_downstairs, guard=set_guard, bus=set_bus,
             lighthouse=set_lighthouse, coast=set_coast,
             workshop=set_workshop, post_counter=set_post_counter, station_room=set_station_room, keeper_house=set_keeper_house,
+            convenience_store=set_convenience_store, cybercafe=set_cybercafe, classroom=set_classroom,
+            alley_door=set_alley_door, gas_station=set_gas_station, bunker=set_bunker,
             office=set_office, home=set_home, street=set_street, skyline=set_skyline, board=set_board, table=set_table,
             sketch_ocean=set_sketch, sketch_space=set_sketch, sketch_lab=set_sketch,
             ocean=set_ocean, space=set_space,

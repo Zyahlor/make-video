@@ -260,7 +260,7 @@ class WorldModifierTests(unittest.TestCase):
             self.assertEqual(shot1.mod, {"weather": "dust"})
 
             # VERSION bumped and seg_hash sensitive to story-level modifiers
-            self.assertEqual(render.VERSION, "rm11-universal-audit")
+            self.assertEqual(render.VERSION, "rm12-p0-cinematic-thumb-audio")
             render._G.update(story=story, tl=tl, cast=built_cast, env=_DummyEnv(), custom_digest="", assets_digest="")
             whips = render.whip_flags(tl)
             h1 = render.seg_hash(tl, 1, whips)

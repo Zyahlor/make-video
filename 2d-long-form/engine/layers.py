@@ -4,10 +4,30 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Callable
 
+import numpy as np
 import skia
 
 from .interactions import draw_interactions
 from .kit import C, H, LINEAR, W, np_image, np_surface
+
+
+def _blur_rgba_inplace(buf: np.ndarray, sig: float) -> None:
+    """Fast 2-pass separable box blur on premultiplied RGBA buffer (called once per cached plane)."""
+    r = max(1, int(round(float(sig))))
+    if r <= 0 or buf.size == 0:
+        return
+    x = buf.astype(np.float32)
+    h, w, _ = x.shape
+    for _ in range(2):
+        # Horizontal pass
+        pad_x = np.concatenate([np.repeat(x[:, :1, :], r + 1, axis=1), x, np.repeat(x[:, -1:, :], r, axis=1)], axis=1)
+        cs_x = np.cumsum(pad_x, axis=1)
+        x = (cs_x[:, 2 * r + 1:, :] - cs_x[:, :-2 * r - 1, :]) / float(2 * r + 1)
+        # Vertical pass
+        pad_y = np.concatenate([np.repeat(x[:1, :, :], r + 1, axis=0), x, np.repeat(x[-1:, :, :], r, axis=0)], axis=0)
+        cs_y = np.cumsum(pad_y, axis=0)
+        x = (cs_y[2 * r + 1:, :, :] - cs_y[:-2 * r - 1, :, :]) / float(2 * r + 1)
+    buf[...] = np.clip(x[:h, :w, :], 0, 255).astype(np.uint8)
 
 BEHIND_SEATS = frozenset((
     "counter_back",
@@ -43,11 +63,15 @@ def build_scene_layers(
     ph: int,
     padx: int,
     pady: int,
+    far_blur: float = 0.0,
+    mid_blur: float = 0.0,
+    fg_blur: float = 0.0,
 ) -> tuple[SceneLayers, dict]:
     """Rasterize static scene planes once into premultiplied Skia images.
 
     Legacy sets without ``far_fn``, ``occluders``, or ``fg_fn`` allocate only the
-    ``mid`` surface (zero extra Skia surfaces).
+    ``mid`` surface (zero extra Skia surfaces). Optional ``far_blur`` / ``mid_blur`` /
+    ``fg_blur`` apply cached 2D Depth-of-Field blur once at prepare time (0 ms/frame).
     """
     mid_buf, mid_surf = np_surface(pw, ph)
     mc = mid_surf.getCanvas()
@@ -56,6 +80,8 @@ def build_scene_layers(
     mc.translate(padx, pady)
     info = build_mid_fn(mc)
     mc.restore()
+    if mid_blur and mid_blur > 0.0:
+        _blur_rgba_inplace(mid_buf, mid_blur)
     mid = np_image(mid_buf)
 
     if info is None:
@@ -71,6 +97,8 @@ def build_scene_layers(
         fc.translate(padx, pady)
         far_fn(fc)
         fc.restore()
+        if far_blur and far_blur > 0.0:
+            _blur_rgba_inplace(far_buf, far_blur)
         far = np_image(far_buf)
 
     occluders: list[tuple[float, skia.Image]] = []
@@ -95,6 +123,8 @@ def build_scene_layers(
         fgc.translate(padx, pady)
         fg_fn(fgc)
         fgc.restore()
+        if fg_blur and fg_blur > 0.0:
+            _blur_rgba_inplace(fg_buf, fg_blur)
         fg = np_image(fg_buf)
 
     signs = list(info.get("signs") or [])

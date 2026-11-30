@@ -3,6 +3,7 @@ from __future__ import annotations
 
 ALL_KINDS = {
     "wide", "dialogue", "walk", "medium", "closeup", "ots", "pov", "split",
+    "floorplan", "ui_screen",
     "insert", "skyline", "crowd", "table", "map", "chart", "counter", "icon",
     "list", "versus", "title", "letter_scene",
 }
@@ -23,7 +24,7 @@ TEMPLATES = {
     "story": {
         "allowed_kinds": {
             "wide", "dialogue", "walk", "medium", "closeup",
-            "ots", "pov", "split", "insert", "skyline", "map", "title",
+            "ots", "pov", "split", "floorplan", "ui_screen", "insert", "skyline", "map", "title",
         },
         "poplabels": False,
         "stamps": False,
@@ -32,7 +33,7 @@ TEMPLATES = {
     "essay": {
         "allowed_kinds": {
             "wide", "dialogue", "walk", "medium", "closeup",
-            "ots", "pov", "split", "insert", "skyline", "map", "title",
+            "ots", "pov", "split", "floorplan", "ui_screen", "insert", "skyline", "map", "title",
             "versus", "list", "icon",
         },
         "poplabels": False,

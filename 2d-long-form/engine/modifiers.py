@@ -6,9 +6,12 @@ import random
 
 import skia
 
-from .kit import H, K, W, circ, ease, fp, lerp, line
+from .kit import H, K, W, circ, ease, fp, hx, lerp, line, linear, radial, sp
 
 WEATHER_MODES = ("rain", "storm", "snow", "fog", "dust", "power_outage")
+OUTDOOR_WEATHER_MODES = ("rain", "storm", "snow")
+LIGHTING_MOODS = ("exit_green", "emergency_red_pulse", "cold_fluorescent", "amber_alley")
+SHADOW_MASKS = ("blinds", "wire_mesh", "bars")
 
 _WORLD_X0 = -460.0
 _WORLD_Y0 = -300.0
@@ -36,10 +39,30 @@ def resolve_modifiers(story: dict | None, spec: dict | None) -> dict:
     if isinstance(spec_mod, dict):
         out.update(spec_mod)
 
-    for key in ("weather", "world_tilt", "time_fx"):
+    for key in ("weather", "world_tilt", "time_fx", "dof", "lighting_mood", "shadow_mask"):
         if key in spec:
             out[key] = spec[key]
     return out
+
+
+def resolve_dof(mod: dict | None) -> tuple[float, float, float]:
+    """Resolve cached plane DOF sigmas ``(far_blur, mid_blur, fg_blur)`` from modifiers."""
+    if not isinstance(mod, dict):
+        return (0.0, 0.0, 0.0)
+    dof = mod.get("dof")
+    if not dof:
+        return (0.0, 0.0, 0.0)
+    if dof is True:
+        return (5.0, 0.0, 7.0)
+    if isinstance(dof, (int, float)):
+        v = max(0.0, min(24.0, float(dof)))
+        return (v, 0.0, v * 1.25)
+    if isinstance(dof, dict):
+        far_b = max(0.0, min(24.0, float(dof.get("far") or 0.0)))
+        mid_b = max(0.0, min(24.0, float(dof.get("mid") or 0.0)))
+        fg_b = max(0.0, min(24.0, float(dof.get("fg") or 0.0)))
+        return (far_b, mid_b, fg_b)
+    return (0.0, 0.0, 0.0)
 
 
 def effective_time(
@@ -291,3 +314,158 @@ def draw_weather(c: skia.Canvas, mod: dict | None, t: float, seed: int = 1) -> N
             skia.Rect(_WORLD_X0, _WORLD_Y0, _WORLD_X0 + _WORLD_W, _WORLD_Y0 + _WORLD_H),
             fp("#080B18", alpha),
         )
+
+
+def draw_weather_scoped(
+    c: skia.Canvas,
+    mod: dict | None,
+    t: float,
+    seed: int = 1,
+    info: dict | None = None,
+) -> None:
+    """Draw weather respecting indoor sets: outdoor precipitation (rain/storm/snow) is clipped strictly to window openings."""
+    if not isinstance(mod, dict) or not mod.get("weather"):
+        return
+    w = mod.get("weather")
+    mode = w.strip().lower() if isinstance(w, str) else (str(w.get("mode") or "").strip().lower() if isinstance(w, dict) else "")
+    if mode in OUTDOOR_WEATHER_MODES and isinstance(info, dict) and info.get("indoor"):
+        wins = info.get("windows") or []
+        if not wins:
+            return
+        clip_path = skia.Path()
+        for x0, y0, x1, y1 in wins:
+            clip_path.addRect(skia.Rect(float(x0), float(y0), float(x1), float(y1)))
+        c.save()
+        c.clipPath(clip_path, doAntiAlias=True)
+        draw_weather(c, mod, t, seed=seed)
+        c.restore()
+        return
+    draw_weather(c, mod, t, seed=seed)
+
+
+def draw_lighting_mood(c: skia.Canvas, mod: dict | None, t: float) -> None:
+    """Render stylized atmospheric lighting moods (exit_green, emergency_red_pulse, cold_fluorescent, amber_alley)."""
+    if not isinstance(mod, dict):
+        return
+    lm = mod.get("lighting_mood")
+    if not lm:
+        return
+    if isinstance(lm, str):
+        mode = lm.strip().lower()
+        intensity = 1.0
+        pulse_hz = 0.85
+        pos = None
+    elif isinstance(lm, dict):
+        mode = str(lm.get("mode") or "").strip().lower()
+        intensity = float(lm["intensity"]) if lm.get("intensity") is not None else 1.0
+        pulse_hz = float(lm.get("pulse_hz") or 0.85)
+        pos = lm.get("pos")
+    else:
+        return
+
+    if mode not in LIGHTING_MOODS:
+        return
+
+    intensity = max(0.1, min(1.5, intensity))
+    t_f = float(t)
+    full = skia.Rect(_WORLD_X0, _WORLD_Y0, _WORLD_X0 + _WORLD_W, _WORLD_Y0 + _WORLD_H)
+
+    if mode == "exit_green":
+        # Moody emerald wash + glowing overhead EXIT beacon
+        c.drawRect(full, fp("#07261C", int(min(130, 58 * intensity))))
+        gx, gy = (float(pos[0]), float(pos[1])) if isinstance(pos, (list, tuple)) and len(pos) >= 2 else (W * 0.78, 120.0)
+        flicker = 0.92 + 0.08 * math.sin(t_f * 11.0)
+        rad = 920.0 * (0.9 + 0.15 * intensity)
+        sh = radial(gx, gy, rad, [hx("#28FF9A", int(min(175, 115 * intensity * flicker))), hx("#0E6E46", int(min(90, 42 * intensity))), hx("#000000", 0)], [0.0, 0.48, 1.0])
+        c.drawRect(full, sp(sh))
+        return
+
+    if mode == "emergency_red_pulse":
+        pulse = 0.35 + 0.65 * (0.5 + 0.5 * math.sin(t_f * math.tau * max(0.1, pulse_hz)))
+        c.drawRect(full, fp("#3B060C", int(min(145, 72 * intensity * pulse))))
+        gx, gy = (float(pos[0]), float(pos[1])) if isinstance(pos, (list, tuple)) and len(pos) >= 2 else (W * 0.5, 95.0)
+        sh = radial(gx, gy, 980.0, [hx("#FF2E3B", int(min(185, 130 * intensity * pulse))), hx("#8A0D18", int(min(95, 50 * intensity * pulse))), hx("#000000", 0)], [0.0, 0.45, 1.0])
+        c.drawRect(full, sp(sh))
+        return
+
+    if mode == "cold_fluorescent":
+        # Clinical harsh cyan-white top light (convenience store / hospital / lab feel)
+        flicker = 0.75 if (t_f % 4.3) < 0.07 else 1.0
+        sh = linear(0.0, _WORLD_Y0, 0.0, H * 0.85, [hx("#E8F8FF", int(min(135, 86 * intensity * flicker))), hx("#8CC8E8", int(min(65, 32 * intensity))), hx("#0D1C2E", int(min(70, 28 * intensity)))], [0.0, 0.45, 1.0])
+        c.drawRect(full, sp(sh))
+        return
+
+    if mode == "amber_alley":
+        c.drawRect(full, fp("#0A1024", int(min(115, 52 * intensity))))
+        gx, gy = (float(pos[0]), float(pos[1])) if isinstance(pos, (list, tuple)) and len(pos) >= 2 else (W * 0.52, 165.0)
+        sh = radial(gx, gy, 880.0, [hx("#FFB84D", int(min(170, 115 * intensity))), hx("#995218", int(min(85, 42 * intensity))), hx("#000000", 0)], [0.0, 0.48, 1.0])
+        c.drawRect(full, sp(sh))
+
+
+def draw_shadow_mask(c: skia.Canvas, mod: dict | None, t: float) -> None:
+    """Render fast vector gobo/foreground shadow masks (blinds, wire_mesh, bars)."""
+    if not isinstance(mod, dict):
+        return
+    sm = mod.get("shadow_mask")
+    if not sm:
+        return
+    if isinstance(sm, str):
+        mode = sm.strip().lower()
+        alpha = None
+        angle = None
+    elif isinstance(sm, dict):
+        mode = str(sm.get("mode") or "").strip().lower()
+        alpha = float(sm["alpha"]) if sm.get("alpha") is not None else None
+        angle = float(sm["angle"]) if sm.get("angle") is not None else None
+    else:
+        return
+
+    if mode not in SHADOW_MASKS:
+        return
+
+    if mode == "blinds":
+        # Diagonal Venetian-blind shadow bands slicing across the frame
+        a = int(max(20, min(220, (alpha if alpha is not None else 0.42) * 255)))
+        ang = angle if angle is not None else -24.0
+        c.save()
+        c.translate(W * 0.5, H * 0.5)
+        c.rotate(ang)
+        band_h = 62.0
+        gap_h = 74.0
+        step = band_h + gap_h
+        y = -H * 1.15
+        while y < H * 1.15:
+            c.drawRect(skia.Rect(-W * 1.2, y, W * 1.2, y + band_h), fp("#080B16", a))
+            y += step
+        c.restore()
+        return
+
+    if mode == "wire_mesh":
+        # Diagonal diamond wire-mesh glass pattern (supply cutaway / security window)
+        a = int(max(25, min(220, (alpha if alpha is not None else 0.34) * 255)))
+        spacing = 128.0
+        x0, y0, x1, y1 = _WORLD_X0, _WORLD_Y0, _WORLD_X0 + _WORLD_W, _WORLD_Y0 + _WORLD_H
+        span = _WORLD_H
+        # Forward diagonals
+        x = x0 - span
+        while x < x1 + span:
+            line(c, x, y0, x + span * 0.55, y1, w=2.6, v="#D8E2EE", a=a)
+            line(c, x + 2.0, y0, x + span * 0.55 + 2.0, y1, w=1.4, v="#0B0F18", a=int(a * 0.7))
+            x += spacing
+        # Backward diagonals
+        x = x0 - span
+        while x < x1 + span:
+            line(c, x + span * 0.55, y0, x, y1, w=2.6, v="#D8E2EE", a=a)
+            line(c, x + span * 0.55 + 2.0, y0, x + 2.0, y1, w=1.4, v="#0B0F18", a=int(a * 0.7))
+            x += spacing
+        return
+
+    if mode == "bars":
+        # Vertical shadow/security bars
+        a = int(max(25, min(230, (alpha if alpha is not None else 0.52) * 255)))
+        bar_w = 46.0
+        spacing = 240.0
+        x = _WORLD_X0 + 80.0
+        while x < _WORLD_X0 + _WORLD_W:
+            c.drawRect(skia.Rect(x, _WORLD_Y0, x + bar_w, _WORLD_Y0 + _WORLD_H), fp("#090C16", a))
+            x += spacing

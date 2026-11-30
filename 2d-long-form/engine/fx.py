@@ -221,3 +221,46 @@ def number_badge(c, n, x, y, u, v=GOLD):
     if u <= 0: return
     k = back(min(u / .35, 1), 1.6); c.save(); c.translate(x, y); c.scale(k, k); c.rotate(-6)
     circ(c, 0, 0, 120, v, LW * 1.2); label(c, f"#{n}", 0, 40, 120, INK, font=MARKER, align='center', skew=0); c.restore()
+
+
+def draw_corner_hud(c, hud, t=0.0):
+    """Draw a sleek diegetic top-right HUD pill (clock + optional survival status subline)."""
+    if not hud:
+        return
+    if isinstance(hud, str):
+        clock_txt = hud
+        sub_txt = ""
+        accent = "#28FF9A"
+    elif isinstance(hud, dict):
+        clock_txt = str(hud.get("clock") or hud.get("text") or "").strip()
+        sub_txt = str(hud.get("sub") or "").strip()
+        accent = str(hud.get("accent") or "#28FF9A")
+    else:
+        return
+    if not clock_txt and not sub_txt:
+        return
+
+    c_sz = 44.0
+    s_sz = 26.0
+    tw_c = text_w(clock_txt, c_sz) if clock_txt else 0.0
+    tw_s = text_w(sub_txt, s_sz) if sub_txt else 0.0
+    bw = max(180.0, max(tw_c, tw_s) + 64.0)
+    bh = 104.0 if (clock_txt and sub_txt) else 72.0
+    x1 = W - 56.0
+    x0 = x1 - bw
+    y0 = 46.0
+    y1 = y0 + bh
+
+    rr = skia.RRect.MakeRectXY(skia.Rect(x0, y0, x1, y1), 12.0, 12.0)
+    c.drawRRect(rr, fp("#0B101C", 205))
+    c.drawRRect(rr, ink(2.5, accent, 175))
+    # Pulsing live status dot
+    pulse_a = int(170 + 80 * (0.5 + 0.5 * math.sin(float(t) * 4.5)))
+    c.drawCircle(x0 + 24.0, y0 + 34.0, 7.0, fp(accent, pulse_a))
+    if clock_txt and sub_txt:
+        label(c, clock_txt, x0 + 44.0, y0 + 46.0, c_sz, "#FFFFFF", align="left", skew=0)
+        label(c, sub_txt, x0 + 44.0, y0 + 84.0, s_sz, accent, align="left", skew=0)
+    elif clock_txt:
+        label(c, clock_txt, x0 + 44.0, y0 + 50.0, c_sz, "#FFFFFF", align="left", skew=0)
+    else:
+        label(c, sub_txt, x0 + 44.0, y0 + 46.0, s_sz + 4, accent, align="left", skew=0)

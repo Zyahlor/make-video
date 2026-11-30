@@ -5,12 +5,22 @@ import skia
 from .kit import *
 from .sets import SETS, block
 from .props import DOCS, draw_prop, sleeve, bills, arrow
-from .fx import poplabel, stamp, tag, lower_third, typed, ring, bubble, number_badge, avoid_boxes, contrast_ratio, ensure_readable_style
+from .fx import poplabel, stamp, tag, lower_third, typed, ring, bubble, number_badge, draw_corner_hud, avoid_boxes, contrast_ratio, ensure_readable_style
 from .templates import allow_poplabels
 from .interactions import anchor_xy, prepare_interactions, draw_interactions
 from .layers import build_scene_layers, composite_world, draw_set_flat, is_behind_seat
 from .camera import solve_actor_layout, apply_angle_offset
-from .modifiers import draw_weather, effective_time, resolve_modifiers, slide_offset, tilt_camera_adjust
+from .modifiers import (
+    draw_lighting_mood,
+    draw_shadow_mask,
+    draw_weather,
+    draw_weather_scoped,
+    effective_time,
+    resolve_dof,
+    resolve_modifiers,
+    slide_offset,
+    tilt_camera_adjust,
+)
 
 PADX, PADY = 420, 260
 LABEL_SLOTS = [(330, -5), (560, 4), (780, -3), (200, 5)]
@@ -192,7 +202,7 @@ class Actor:
                   light=1 if face < 0 else -1, rim='#FFE6B0' if self.sh.night else None, legs=legs,
                   pupil=pupil, pupil_y=pupil_y, sparkle=sparkle,
                   posture=st["posture"], view=st["view"], lean=lean, arm_d=arm_d, extras=ex, t=t)
-        drop = 64 if st["posture"] == "sit" else 90 if st["posture"] == "kneel" else 0
+        drop = 64 if st["posture"] == "sit" else 90 if st["posture"] == "kneel" else 108 if st["posture"] == "crouch" else 96 if st["posture"] == "slump" else 0
         self.head = (x, self.y + (HEAD_CY + drop) * self.s)
 
 
@@ -243,7 +253,11 @@ class Shot:
         def _build_mid(c):
             res = self.build_bg(c)
             return self.info if res is None else res
-        layers, info = build_scene_layers(_build_mid, PW, PH, PADX, PADY)
+        far_blur, mid_blur, fg_blur = resolve_dof(self.mod)
+        layers, info = build_scene_layers(
+            _build_mid, PW, PH, PADX, PADY,
+            far_blur=far_blur, mid_blur=mid_blur, fg_blur=fg_blur,
+        )
         self.layers = layers; self.bg = layers.mid; self.info = info; self.glow = None
         # Preserve the complete cached bitmap expected by legacy/custom draw_bg callers.
         # Standard world composition still uses the separate planes for depth/parallax.
@@ -282,7 +296,7 @@ class Shot:
             actor_time_fn=lambda a: effective_time(self.mod, t, self.t0, a.d["id"]),
             prop_time=effective_time(self.mod, t, self.t0, "prop"),
         )
-        draw_weather(c, self.mod, effective_time(self.mod, t, self.t0, "weather"), seed=self.sh["k"] + 1)
+        draw_weather_scoped(c, self.mod, effective_time(self.mod, t, self.t0, "weather"), seed=self.sh["k"] + 1, info=self.info)
 
     def world_props(self, c, t, props=None):
         for p in self.spec.get("props", []) if props is None else props:
@@ -313,6 +327,10 @@ class Shot:
         return "#0A1136" if self.night else "#D9C6A5"
 
     def over(self, c, t):
+        if not self.card and self.mod:
+            t_fx = effective_time(self.mod, t, self.t0, "weather")
+            draw_shadow_mask(c, self.mod, t_fx)
+            draw_lighting_mood(c, self.mod, t_fx)
         show_labels = allow_poplabels(self.tl.story) or bool(self.spec.get("allow_labels"))
         signs = self.layers.signs if self.layers else (self.info or {}).get("signs", [])
         forbidden = list(signs) + [
@@ -350,6 +368,13 @@ class Shot:
         if has_tag: tag(c, self.spec["tag"], (t - self.t0 - .2) / 1.0)
         lt = self.spec.get("lower_third")
         if lt: lower_third(c, lt["name"], lt.get("sub", ""), t - self.cue(lt.get("at"), .15), lt.get("x", 90), lt.get("y", 820 if has_tag else 930))
+        if not self.card:
+            if "hud" in self.spec:
+                hud = self.spec["hud"]
+            else:
+                hud = self.tl.story.get("hud")
+            if hud:
+                draw_corner_hud(c, hud, t)
 
     def label_x(self):
         xs = [a.x for a in self.actors]
@@ -595,7 +620,7 @@ class Wide(Shot):
             actor_time_fn=lambda a: effective_time(self.mod, t, self.t0, a.d["id"]),
             prop_time=effective_time(self.mod, t, self.t0, "prop"),
         )
-        draw_weather(c, self.mod, effective_time(self.mod, t, self.t0, "weather"), seed=self.sh["k"] + 1)
+        draw_weather_scoped(c, self.mod, effective_time(self.mod, t, self.t0, "weather"), seed=self.sh["k"] + 1, info=self.info)
 
     def default_zoom(self): return 1.13
 
@@ -751,7 +776,7 @@ class OTS(Shot):
                blend=skia.BlendMode.kSrcATop),
         )
         c.restore()
-        draw_weather(c, self.mod, effective_time(self.mod, t, self.t0, "weather"), seed=self.sh["k"] + 1)
+        draw_weather_scoped(c, self.mod, effective_time(self.mod, t, self.t0, "weather"), seed=self.sh["k"] + 1, info=self.info)
 
     def default_zoom(self): return 1.10
 
@@ -956,6 +981,7 @@ class Split(Shot):
             opt = dict(panel["spec"])
             opt["time"] = panel["time"]
             info = draw_set_flat(c, SETS[panel["set"]], opt)
+            panel["info"] = info or {}
             if panel["time"] != "day" and info.get("ambient"):
                 night(c, info.get("lights") or [], info["ambient"])
             c.restore()
@@ -966,8 +992,12 @@ class Split(Shot):
     def world(self, c, t):
         self.draw_bg(c)
         prev_night = self.night
+        any_panel_weather = False
         try:
             for idx, panel in enumerate(self.panels):
+                p_mod = resolve_modifiers(None, panel["spec"])
+                if p_mod.get("weather"):
+                    any_panel_weather = True
                 c.save()
                 c.clipPath(panel["path"], doAntiAlias=True)
                 self.night = (panel["time"] == "night")
@@ -986,6 +1016,14 @@ class Split(Shot):
                             rot=pr.get("rot", 0), project_dir=self.tl.project_dir,
                             **{k: v for k, v in pr.items() if k not in ("icon", "x", "y", "s", "at", "rot", "project_dir")},
                         )
+                if p_mod:
+                    t_pfx = effective_time(self.mod, t, self.t0, "weather")
+                    c.save()
+                    c.translate(panel["dx"], panel["dy"])
+                    draw_weather_scoped(c, p_mod, t_pfx, seed=self.sh["k"] * 13 + idx + 1, info=panel.get("info"))
+                    c.restore()
+                    draw_shadow_mask(c, p_mod, t_pfx)
+                    draw_lighting_mood(c, p_mod, t_pfx)
                 if panel["tag"]:
                     if self.layout == "horizontal":
                         tx, ty = 75.0, (125.0 if idx == 0 else 645.0)
@@ -1001,7 +1039,8 @@ class Split(Shot):
         sx0, sy0 = self.seam[0]
         sx1, sy1 = self.seam[1]
         c.drawLine(sx0, sy0, sx1, sy1, ink(LW * 2.2, '#18161B'))
-        draw_weather(c, self.mod, effective_time(self.mod, t, self.t0, "weather"), seed=self.sh["k"] + 1)
+        if not any_panel_weather:
+            draw_weather_scoped(c, self.mod, effective_time(self.mod, t, self.t0, "weather"), seed=self.sh["k"] + 1, info=self.info)
 
     def default_zoom(self): return 1.04
 
@@ -1329,13 +1368,199 @@ class Crowd(Shot):
             draw_char(c, x, y, s, look, face=f, eyes='closed' if blink(at, 2.6, ph) else e[0], mouth=e[1], brow=e[2], brow_tilt=e[3],
                       bob=3 * abs(math.sin(at * 2 + ph)), tilt=2 * math.sin(at * 1.7 + ph), light=-1)
         if self.hl: ring(c, self.hl["x"], self.hl["y"] - 330 * self.hl["s"], 190 * self.hl["s"] + 40, 330 * self.hl["s"] + 40, (t - self.hl["t"]) / .45)
-        draw_weather(c, self.mod, effective_time(self.mod, t, self.t0, "weather"), seed=self.sh["k"] + 1)
+        draw_weather_scoped(c, self.mod, effective_time(self.mod, t, self.t0, "weather"), seed=self.sh["k"] + 1, info=self.info)
 
     def light_on(self): return self.time != "day"
     def extra_lights(self): return []
 
 
+class Floorplan(Shot):
+    """Top-down architectural tactical floorplan with rooms, glowing zones, animated route, and pulsing markers."""
+    kind = "floorplan"; vig = .48
+
+    def light_on(self): return False
+
+    def build_bg(self, c):
+        c.drawRect(skia.Rect(-PADX, -PADY, W + PADX, H + PADY), fp("#0C121E"))
+        # Subtle architectural blueprint grid
+        for gx in range(-400, W + 400, 64):
+            line(c, gx, -240, gx, H + 240, 1.5, "#1A263A", 140)
+        for gy in range(-240, H + 240, 64):
+            line(c, -400, gy, W + 400, gy, 1.5, "#1A263A", 140)
+        self.info = {"floor": H, "ambient": None, "lights": None, "bulbs": []}
+        return self.info
+
+    def world(self, c, t):
+        self.draw_bg(c)
+        title = str(self.spec.get("title") or "SƠ ĐỒ MẶT BẰNG")
+        clock_txt = str(self.spec.get("clock") or "")
+        # Top tactical header bar
+        rect(c, 80, 48, W - 80, 128, "#131C2E", 3, r=10, v="#2C3E5C")
+        label(c, title, 120, 104, fit_size(title, 44, 1220), "#E6F1FF", align="left")
+        if clock_txt:
+            rect(c, W - 330, 62, W - 104, 114, "#0B2E22", 2.5, r=8, v="#28FF9A")
+            label(c, clock_txt, W - 217, 102, 36, "#28FF9A", align="center")
+
+        rooms = self.spec.get("rooms") or [
+            {"name": "KHU CHÍNH", "x": 160, "y": 170, "w": 1060, "h": 760, "color": "#141E30"},
+            {"name": "PHÒNG VIP 2", "x": 1240, "y": 170, "w": 520, "h": 420, "color": "#261E14", "glow": "#FFB84D"},
+            {"name": "BẾP / KHO", "x": 1240, "y": 610, "w": 520, "h": 320, "color": "#0F261D", "glow": "#28FF9A"},
+        ]
+        for rm in rooms:
+            rx, ry, rw, rh = float(rm["x"]), float(rm["y"]), float(rm["w"]), float(rm["h"])
+            rcol = rm.get("color", "#141E30")
+            glow = rm.get("glow")
+            rect(c, rx, ry, rx + rw, ry + rh, rcol, 6, r=6, v=glow or "#4E6A8F")
+            if glow:
+                c.drawRect(skia.Rect(rx + 6, ry + 6, rx + rw - 6, ry + rh - 6), fp(glow, 24))
+            if rm.get("name"):
+                label(c, str(rm["name"]), rx + 24, ry + 48, 30, glow or "#9BB4D4", align="left")
+
+        # Optional furniture rows (e.g., PC monitor banks or store shelves)
+        for row in self.spec.get("furniture") or []:
+            fx, fy, fw, fh = float(row["x"]), float(row["y"]), float(row["w"]), float(row["h"])
+            fcol = row.get("color", "#26B5E8")
+            rect(c, fx, fy, fx + fw, fy + fh, "#1B293E", 2.5, r=4, v=fcol)
+            c.drawRect(skia.Rect(fx + 6, fy + 6, fx + fw - 6, fy + 14), fp(fcol, 190))
+
+        # Animated dotted tactical route
+        route = self.spec.get("route") or []
+        if len(route) >= 2:
+            prog = ease(K(t, self.t0 + 0.35, max(0.8, (self.t1 - self.t0) * 0.65)))
+            segs = len(route) - 1
+            for i in range(segs):
+                seg_u = max(0.0, min(1.0, prog * segs - i))
+                if seg_u <= 0.0:
+                    continue
+                x0, y0 = float(route[i][0]), float(route[i][1])
+                x1, y1 = float(route[i + 1][0]), float(route[i + 1][1])
+                ex, ey = lerp(x0, x1, seg_u), lerp(y0, y1, seg_u)
+                line(c, x0, y0, ex, ey, 7, "#FFE24A", 230)
+
+        # Pulsing tactical markers (hero / threats / EXIT)
+        for mk in self.spec.get("markers") or []:
+            mx, my = float(mk["x"]), float(mk["y"])
+            mcol = mk.get("color", "#FF4757")
+            rad = float(mk.get("r", 20))
+            if mk.get("pulse", True):
+                p = ((t - self.t0) * 1.4 + (mx + my) * 0.002) % 1.0
+                c.drawCircle(mx, my, rad + p * 38.0, ink(4.0, mcol, int(210 * (1.0 - p))))
+            circ(c, mx, my, rad, mcol, 4, v="#0A0E16")
+            if mk.get("label"):
+                label(c, str(mk["label"]), mx, my - rad - 12, 26, "#FFFFFF", align="center", stroke=5, stroke_col="#0A0E16")
+
+
+class UIScreen(Shot):
+    """Full-frame diegetic software UI ('grid' PC manager or 'rpg_choice' terminal + character card)."""
+    kind = "ui_screen"; vig = .42
+
+    def light_on(self): return False
+
+    def build_bg(self, c):
+        c.drawRect(skia.Rect(-PADX, -PADY, W + PADX, H + PADY), fp("#0D1119"))
+        self.info = {"floor": H, "ambient": None, "lights": None, "bulbs": []}
+        return self.info
+
+    def world(self, c, t):
+        self.draw_bg(c)
+        mode = str(self.spec.get("mode") or "grid").strip().lower()
+        u = K(t, self.t0, max(0.5, self.t1 - self.t0))
+
+        if mode == "rpg_choice":
+            # Left: dark terminal chat progressively revealing lines
+            rect(c, 90, 120, 960, 950, "#111622", 4, r=14, v="#2C3A52")
+            rect(c, 90, 120, 960, 185, "#182132", 3, r=10, v="#2C3A52")
+            term_title = str(self.spec.get("terminal_title") or "LAN CHAT · PORT #51")
+            label(c, term_title, 125, 166, 32, "#70E1FF", align="left")
+            lines = self.spec.get("lines") or ["> đưa đây", "> nhanh lên", "> không thì đừng trách"]
+            for idx, ln in enumerate(lines[:7]):
+                lt = self.t0 + 0.35 + idx * 0.75
+                if t >= lt:
+                    alpha = min(1.0, (t - lt) / 0.25)
+                    col_l = "#FF6B78" if idx == len(lines) - 1 else "#D9E8F5"
+                    label(c, str(ln), 130, 270 + idx * 88, 46, col_l, align="left", alpha=alpha)
+
+            # Right: gold-framed RPG NPC card + inventory slots + action button
+            rect(c, 1030, 120, 1830, 950, "#151A26", 6, r=18, v="#E5B84B")
+            card_title = str(self.spec.get("card_title") or "NPC · BẾP")
+            rect(c, 1080, 165, 1780, 250, "#242018", 3, r=10, v="#E5B84B")
+            label(c, card_title, 1430, 224, 48, "#FFE26A", align="center")
+
+            # Inventory resource slots
+            slots = self.spec.get("slots") or [
+                {"label": "NƯỚC: 20L", "color": "#2980B9"},
+                {"label": "MÌ BÒ: 14", "color": "#C0392B"},
+            ]
+            for si, sl in enumerate(slots[:3]):
+                sy = 310 + si * 125
+                scol = sl.get("color", "#2980B9")
+                rect(c, 1110, sy, 1750, sy + 94, scol, 4, r=12, v="#0A0D14")
+                label(c, str(sl.get("label", "")), 1430, sy + 64, 42, "#FFFFFF", align="center", stroke=5, stroke_col="#0A0D14")
+
+            # Pulsing moral-choice action button
+            btn_txt = str(self.spec.get("action_label") or "CHIẾM")
+            btn_col = str(self.spec.get("action_color") or "#E53935")
+            pulse = 1.0 + 0.03 * math.sin((t - self.t0) * 6.5)
+            c.save()
+            c.translate(1430, 815)
+            c.scale(pulse, pulse)
+            rect(c, -260, -64, 260, 64, btn_col, 6, r=16, v="#FFFFFF")
+            label(c, btn_txt, 0, 22, 56, "#FFFFFF", align="center", stroke=6, stroke_col="#18161B")
+            c.restore()
+            return
+
+        # Default mode: "grid" (e.g. QUẢN LÝ PHÒNG MÁY 60 tiles + live clock + animated cursor)
+        title = str(self.spec.get("title") or "QUẢN LÝ PHÒNG MÁY")
+        clock_txt = str(self.spec.get("clock") or "03:11")
+        subtitle = str(self.spec.get("subtitle") or "ĐANG CHƠI: 19/60 · COMBO ĐÊM 22:00-06:00")
+        rect(c, 70, 48, W - 70, 146, "#151D2C", 4, r=12, v="#2C3E5C")
+        label(c, title, 110, 112, 46, "#FFFFFF", align="left")
+        label(c, subtitle, 820, 112, 32, "#7BE3FF", align="left")
+        rect(c, W - 290, 66, W - 96, 128, "#0E2920", 3, r=8, v="#28FF9A")
+        label(c, clock_txt, W - 193, 114, 42, "#28FF9A", align="center")
+
+        cols = int(self.spec.get("cols", 10))
+        rows = int(self.spec.get("rows", 6))
+        active_set = set(self.spec.get("active") or [4, 7, 12, 14, 16, 19, 24, 31, 38, 44])
+        alert_set = set(self.spec.get("alert") or [12, 14])
+        vip_set = set(self.spec.get("vip") or [51, 52])
+        target_tile = int(self.spec.get("cursor_tile", 14))
+
+        gx0, gy0, gw, gh = 86.0, 180.0, W - 172.0, H - 245.0
+        cw, ch = gw / cols, gh / rows
+        cursor_xy = (gx0 + gw * 0.5, gy0 + gh * 0.5)
+        for idx in range(cols * rows):
+            num = idx + 1
+            r_i, c_i = divmod(idx, cols)
+            tx0 = gx0 + c_i * cw + 8
+            ty0 = gy0 + r_i * ch + 8
+            tx1 = gx0 + (c_i + 1) * cw - 8
+            ty1 = gy0 + (r_i + 1) * ch - 8
+            if num in alert_set:
+                blink_on = ((t - self.t0) * 3.0) % 1.0 < 0.65
+                bg = "#9E1C28" if blink_on else "#52121A"
+                bd = "#FF4D5E"
+            elif num in vip_set:
+                bg = "#4A3614"; bd = "#FFB84D"
+            elif num in active_set:
+                bg = "#133E52"; bd = "#38D9FF"
+            else:
+                bg = "#182030"; bd = "#2A364D"
+            rect(c, tx0, ty0, tx1, ty1, bg, 3, r=10, v=bd)
+            tag_num = f"VIP {num}" if num in vip_set else f"#{num:02d}"
+            label(c, tag_num, (tx0 + tx1) * 0.5, (ty0 + ty1) * 0.5 + 12, 28, "#FFFFFF", align="center")
+            if num == target_tile:
+                cursor_xy = ((tx0 + tx1) * 0.5, (ty0 + ty1) * 0.5)
+
+        # Animated mouse cursor gliding toward target tile
+        cu = ease(min(1.0, u * 1.45))
+        cx = lerp(W * 0.78, cursor_xy[0], cu)
+        cy = lerp(H * 0.82, cursor_xy[1], cu)
+        poly(c, [(cx, cy), (cx, cy + 44), (cx + 13, cy + 32), (cx + 28, cy + 32)], "#FFFFFF", 3, v="#0A0E16")
+
+
 KINDS = dict(wide=Wide, dialogue=Wide, walk=Walk, medium=Medium, closeup=Closeup, ots=OTS, pov=POV, split=Split,
+             floorplan=Floorplan, ui_screen=UIScreen,
              title=Title, skyline=Skyline, table=Table, map=Map, chart=Chart,
              counter=Counter, icon=Icon, list=ListItem, versus=Versus, crowd=Crowd)
 

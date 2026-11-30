@@ -32,7 +32,7 @@ Use words wherever you can: that is what makes the picture land on the voice. `p
 
 ## Cast
 
-Chọn kiểu nhân vật chính trước khi viết storyboard: `"style": "original"` (mẫu đầu tròn gốc, cũng là mặc định), hoặc `"style": "stick"` (người que nét vẽ với khăn quàng). Người que hỗ trợ `"scarf": "#D56842"` để đổi màu khăn; dùng cùng các `pose`, `emotion` và `talk` như nhân vật gốc. Ví dụ: `"mai": {"style": "stick", "scarf": "#D56842"}`.
+Chọn kiểu nhân vật chính trước khi viết storyboard: `"style": "original"` (mẫu đầu tròn gốc, mặc định), `"style": "stick"` (người que khăn quàng), hoặc `"style": "minimal_glow"` (đầu tròn tối màu có rim light, chỏm tóc `tuft`, mắt trắng phát sáng đổi hình cảm xúc `^ ^`, `- -`, `> <`, `o o`, hỗ trợ `glasses: true`). Người que hỗ trợ `"scarf": "#D56842"`; tất cả dùng chung `pose`, `emotion`, `posture` (`stand`/`sit`/`kneel`/`crouch`/`slump`/`lie`) và `talk`.
 
 Every character is an original round-head puppet. Real people are generic puppets plus a name tag (`lower_third`), never a likeness.
 
@@ -159,7 +159,7 @@ Story-level `modifiers` are inherited; a shot's `modifiers` shallow-overrides ke
 }}
 ```
 
-`world_tilt` accepts degrees or an object; camera zoom compensates automatically. Loose world props slide when enabled; `pinned: true` anchors a prop. Weather modes: `rain`, `storm`, `snow`, `fog`, `dust`, `power_outage`. `time_fx` accepts `freeze`, `slow_mo`, `timelapse` or objects with `mode`, `rate`, `except`; freeze supports word/fraction cue `at`, absolute output `freeze_t`, or `freeze_offset` seconds after shot start. Voice timing is unchanged.
+`world_tilt` accepts degrees or an object; camera zoom compensates automatically. Loose world props slide when enabled; `pinned: true` anchors a prop. Weather modes: `rain`, `storm`, `snow`, `fog`, `dust`, `power_outage` (outdoor precipitation is automatically clipped to window openings on indoor sets). Additional cinematic modifiers: `dof` (`true` or `{"far": 6, "mid": 0, "fg": 8}` — cached once per shot), `lighting_mood` (`exit_green`, `emergency_red_pulse`, `cold_fluorescent`, `amber_alley`), `shadow_mask` (`blinds`, `wire_mesh`, `bars`), and `hud` (`{"clock": "02:14", "sub": "NGÀY 13 · NƯỚC 55L", "accent": "#28FF9A"}` inherited from story or overridden per shot). New urban/survival sets: `convenience_store` (`glass_state`: `clean`/`taped`/`cracked`), `cybercafe`, `classroom` (`board_lines`), `alley_door`, `gas_station`, `bunker`. New tactical/UI shot kinds: `floorplan` (`rooms`, `furniture`, `route`, `markers`) and `ui_screen` (`mode`: `grid` or `rpg_choice`). Add `cutaway: true` on rapid 1.5–2.5s detail shots; `plan` exports YouTube `out/chapters.txt` automatically from `title` cards or shot `chapter` fields. Run `python -m engine thumb <P>` to render a `1280×720` thumbnail (`split_lightning` or `dramatic_single`). `time_fx` accepts `freeze`, `slow_mo`, `timelapse` or objects with `mode`, `rate`, `except`; freeze supports word/fraction cue `at`, absolute output `freeze_t`, or `freeze_offset` seconds after shot start. Voice timing is unchanged.
 
 Universal `insert` actions accept any registered `item` (alias `prop`), `item_scale`, `item_opts`, `who` and cue `at`:
 

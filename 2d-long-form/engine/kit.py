@@ -399,21 +399,158 @@ def _draw_hand(c, hx_, hy_, side, skin, skin_d, lw, light=-1):
     c.restore()
 
 
+def draw_minimal_glow(c, x, y, s, spec, face=0.0, eyes='dot', mouth='smile', brow=0.0, brow_tilt=0.0,
+                      arms=('down', 'down'), tilt=0.0, bob=0.0, squash=0.0, sweat=-1.0, light=-1, rim=None,
+                      legs=None, pupil=0.0, posture='stand', view='front', lean=0.0, extras=None, **kwargs):
+    """Minimalist dark-sphere mascot with glowing white geometric eyes, rim light, and sleek hoodie/suit body."""
+    lw = max(2.6, 2.2 / s); R = HEAD_R; d_dir = 1 if face >= 0 else -1
+    ex_flags = extras or {}
+    suit_col = spec.get('suit', '#252B3B')
+    suit_d = spec.get('suit_d', shade(suit_col, 0.72))
+    outfit = spec.get('outfit', 'hoodie')
+    drop = 64 if posture == 'sit' else 90 if posture == 'kneel' else 108 if posture == 'crouch' else 96 if posture == 'slump' else 0
+
+    c.save(); c.translate(x, y); c.scale(s, s)
+    if posture == 'lie':
+        c.translate(0, -92); c.rotate(-84.0 * d_dir); c.translate(0, 220)
+    elif posture == 'slump':
+        c.rotate(18.0 * d_dir)
+
+    if not spec.get('hide_legs'):
+        if posture == 'crouch':
+            for ox in (-24, 24):
+                p = skia.Path(); p.moveTo(ox, BODY_BOT - 10 + drop)
+                p.lineTo(ox + d_dir * 42, BODY_BOT + 36 + drop)
+                p.lineTo(ox + d_dir * 12, -4)
+                c.drawPath(p, ink(lw * 2.1, '#12151E'))
+        elif posture == 'sit':
+            for ox in (-20, 20):
+                p = skia.Path(); p.moveTo(ox, BODY_BOT - 10 + drop)
+                p.lineTo(ox + d_dir * 46, BODY_BOT - 6 + drop)
+                p.lineTo(ox + d_dir * 52, -4)
+                c.drawPath(p, ink(lw * 2.1, '#12151E'))
+        elif posture == 'kneel':
+            p1 = skia.Path(); p1.moveTo(-12 * d_dir, BODY_BOT - 10 + drop); p1.lineTo(-16 * d_dir, -4); p1.lineTo(-54 * d_dir, -4)
+            c.drawPath(p1, ink(lw * 2.1, '#12151E'))
+            p2 = skia.Path(); p2.moveTo(16 * d_dir, BODY_BOT - 10 + drop); p2.lineTo(44 * d_dir, BODY_BOT + 20 + drop); p2.lineTo(42 * d_dir, -4)
+            c.drawPath(p2, ink(lw * 2.1, '#12151E'))
+        else:
+            for hx0, fx0, lift in (legs or ((-22, -24, 0), (22, 24, 0))):
+                p = skia.Path(); p.moveTo(hx0, BODY_BOT - 10); p.quadTo(hx0 + (fx0 - hx0) * 0.4, -68, fx0, -lift)
+                c.drawPath(p, ink(lw * 2.1, '#12151E'))
+
+    c.translate(0, -bob + drop); c.scale(1 + squash * 0.35, 1 - squash)
+    if lean:
+        c.rotate(lean * 0.6)
+
+    # Rounded torso (sleek gradient, soft outline)
+    torso = skia.RRect.MakeRectXY(skia.Rect(-68, BODY_TOP + 8, 68, BODY_BOT + 6), 44, 44)
+    c.drawRRect(torso, sp(linear(-68, BODY_TOP, 68, BODY_BOT, [hx(suit_col), hx(suit_d)])))
+    c.drawRRect(torso, ink(lw, '#0C0F16', 180))
+    if outfit == 'suit':
+        poly(c, [(-22, BODY_TOP + 8), (0, BODY_TOP + 76), (22, BODY_TOP + 8)], spec.get('shirt', '#E6E2D8'), lw * 0.6, v='#0C0F16')
+        if spec.get('tie', '#C9382B') != 'none':
+            poly(c, [(-7, BODY_TOP + 24), (7, BODY_TOP + 24), (10, BODY_TOP + 92), (0, BODY_TOP + 108), (-10, BODY_TOP + 92)], spec.get('tie', '#C9382B'), 0)
+    elif outfit == 'hoodie':
+        c.drawLine(-16, BODY_TOP + 22, -16, BODY_TOP + 76, ink(lw * 0.9, '#E6ECF5', 175))
+        c.drawLine(16, BODY_TOP + 22, 16, BODY_TOP + 76, ink(lw * 0.9, '#E6ECF5', 175))
+
+    # Slender expressive limbs
+    for side, arm in ((-1, arms[0]), (1, arms[1])):
+        if side == -1 and spec.get('hide_left_arm'): continue
+        if side == 1 and spec.get('hide_right_arm'): continue
+        e, h, show, _ = _arm(arm); m = 1 if side < 0 else -1
+        sx0 = -56 * m
+        ex_, ey_, hx_, hy_ = e[0] * m, e[1], h[0] * m, h[1]
+        p = skia.Path(); p.moveTo(sx0, BODY_TOP + 54); p.quadTo(ex_, ey_, hx_, hy_)
+        c.drawPath(p, ink(lw * 2.1, '#12151E'))
+        if show:
+            c.drawCircle(hx_, hy_, 9.0, fp('#1C2130'))
+
+    # Spherical near-black head with radial falloff + rim light + signature top tuft
+    c.save(); c.translate(0, HEAD_CY); c.rotate(tilt + (14.0 * d_dir if posture == 'slump' else 0.0))
+    head_sh = radial(-24 * light, -28, R * 1.45, [hx('#2A3246'), hx('#111520'), hx('#07090F')], [0.0, 0.55, 1.0])
+    c.drawCircle(0, 0, R, sp(head_sh))
+    # Signature top hair tuft / antenna
+    if spec.get('tuft', True):
+        tuft = skia.Path(); tuft.moveTo(-10, -R + 6); tuft.quadTo(-4, -R - 26, 12, -R - 32); tuft.quadTo(6, -R - 8, 12, -R + 6); tuft.close()
+        c.drawPath(tuft, fp('#111520'))
+    # Directional rim light arc along lit edge
+    rim_col = rim or '#CBE8FF'
+    rim_arc = skia.Path()
+    if light < 0:
+        rim_arc.addArc(skia.Rect(-R + 2, -R + 2, R - 2, R - 2), 130, 105)
+    else:
+        rim_arc.addArc(skia.Rect(-R + 2, -R + 2, R - 2, R - 2), -55, 105)
+    c.drawPath(rim_arc, ink(5.5, rim_col, 175))
+
+    if view != 'back':
+        # Glowing white geometric eyes
+        for side_i, x0 in enumerate((-30.0, 30.0)):
+            ex = x0 + face * 24.0
+            ey = -4.0
+            if eyes == 'happy':
+                # ^ ^ happy arcs
+                p = skia.Path(); p.moveTo(ex - 16, ey + 6); p.quadTo(ex, ey - 16, ex + 16, ey + 6)
+                c.drawPath(p, ink(7.5, '#FFFFFF', 245))
+            elif eyes == 'closed' or eyes == 'half':
+                # - - tired/pragmatic slits
+                c.drawLine(ex - 16, ey + 2, ex + 16, ey + 2, ink(7.0, '#FFFFFF', 235))
+            elif eyes == 'angry' or ex_flags.get('tremble'):
+                # > < intense / pain chevrons
+                p = skia.Path()
+                if side_i == 0:
+                    p.moveTo(ex - 14, ey - 10); p.lineTo(ex + 10, ey); p.lineTo(ex - 14, ey + 10)
+                else:
+                    p.moveTo(ex + 14, ey - 10); p.lineTo(ex - 10, ey); p.lineTo(ex + 14, ey + 10)
+                c.drawPath(p, ink(7.5, '#FFFFFF', 245))
+            elif eyes == 'wide':
+                # Wide glowing shocked ovals + subtle glow halo
+                c.drawOval(skia.Rect(ex - 18, ey - 20, ex + 18, ey + 20), fp('#A8D8FF', 65))
+                c.drawOval(skia.Rect(ex - 13, ey - 15, ex + 13, ey + 15), fp('#FFFFFF', 250))
+            else:
+                # Default glowing white oval eyes
+                c.drawOval(skia.Rect(ex - 14, ey - 16, ex + 14, ey + 16), fp('#A8D8FF', 55))
+                c.drawOval(skia.Rect(ex - 9.5, ey - 12.5, ex + 9.5, ey + 12.5), fp('#FFFFFF', 248))
+        # Optional glowing rectangular glasses (professor look!)
+        if spec.get('glasses'):
+            for x0 in (-30.0, 30.0):
+                gx = x0 + face * 24.0
+                c.drawRRect(skia.RRect.MakeRectXY(skia.Rect(gx - 24, -22, gx + 24, 14), 5, 5), ink(4.5, '#FFFFFF', 225))
+            c.drawLine(-6 + face * 24.0, -4, 6 + face * 24.0, -4, ink(4.0, '#FFFFFF', 225))
+        # Sweat drop on stress/shock
+        if sweat >= 0:
+            sy = -42 + (sweat % 1.0) * 28
+            sd = skia.Path(); sd.moveTo(64, sy - 16); sd.quadTo(76, sy + 6, 64, sy + 14); sd.quadTo(52, sy + 6, 64, sy - 16); sd.close()
+            c.drawPath(sd, fp('#8CE2FF', 225))
+    c.restore()
+    c.restore()
+
+
 def draw_char(c, x, y, s, spec, face=0.0, eyes='dot', mouth='smile', brow=0.0, brow_tilt=0.0, arms=('down', 'down'),
               tilt=0.0, bob=0.0, squash=0.0, sweat=-1.0, light=-1, rim=None, hat=None, legs=None, pupil=0.0, sparkle=0.0,
               posture='stand', view='front', pupil_y=0.0, lean=0.0, arm_d=((0.0, 0.0), (0.0, 0.0)), extras=None, t=0.0):
     """x,y = feet. s=1 -> head radius 100 px (s=1 wide shot, s~2.15 close-up with feet at y~1390).
-    face -1..1 = 3/4 turn. posture: stand|sit|kneel. view: front|back."""
-    if spec.get('style', 'original') == 'stick':
+    face -1..1 = 3/4 turn. posture: stand|sit|kneel|crouch|slump|lie. view: front|back."""
+    style = spec.get('style', 'original')
+    if style == 'stick':
         return draw_stick(c, x, y, s, spec, face=face, eyes=eyes, mouth=mouth, brow=brow, brow_tilt=brow_tilt, arms=arms,
                           tilt=tilt, bob=bob, squash=squash, legs=legs, pupil=pupil, posture=posture, view=view)
+    if style == 'minimal_glow':
+        return draw_minimal_glow(c, x, y, s, spec, face=face, eyes=eyes, mouth=mouth, brow=brow, brow_tilt=brow_tilt, arms=arms,
+                                 tilt=tilt, bob=bob, squash=squash, sweat=sweat, light=light, rim=rim, legs=legs,
+                                 pupil=pupil, posture=posture, view=view, lean=lean, extras=extras)
     lw = max(5.2, 4.0 / s); R = HEAD_R; outfit = spec.get('outfit', 'suit')
     hat = spec.get('hat') if hat is None else hat
-    drop = 64 if posture == 'sit' else 90 if posture == 'kneel' else 0
+    drop = 64 if posture == 'sit' else 90 if posture == 'kneel' else 108 if posture == 'crouch' else 96 if posture == 'slump' else 0
     d_dir = 1 if face >= 0 else -1
     ex_flags = extras or {}
     shoe_col = shade(spec.get('suit', '#3B4660'), 0.45)
     c.save(); c.translate(x, y); c.scale(s, s)
+    if posture == 'lie':
+        c.translate(0, -92); c.rotate(-84.0 * d_dir); c.translate(0, 220)
+    elif posture == 'slump':
+        c.rotate(18.0 * d_dir)
     if not spec.get('hide_legs'):
         if posture == 'sit':
             for hx0 in (-22, 22):

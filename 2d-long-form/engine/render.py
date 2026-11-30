@@ -7,6 +7,7 @@ from .timeline import Timeline
 from .timing import load_audio
 from . import shots as SH
 from .camera import apply_angle_offset
+from .gpu import get_gpu_context, gpu_enabled
 
 _G = {}
 
@@ -101,12 +102,21 @@ def whip_flags(tl):
 
 
 class Frame:
-    """Per-shot frame buffers: the main frame plus scratch buffers for the light and glow maps."""
-    def __init__(self):
-        self.buf, self.surf = np_surface(); self.mbuf, self.msurf = np_surface(); self.gbuf, self.gsurf = np_surface()
+    """Per-shot frame buffers: GPU render target when available, else CPU raster surfaces."""
+    def __init__(self, use_gpu: bool = False):
+        self.gpu = get_gpu_context(OW, OH) if use_gpu else None
+        if self.gpu is not None:
+            self.buf = np.empty((OH, OW, 4), dtype=np.uint8)
+            self.surf = self.gpu.surf
+            self.mbuf = self.msurf = self.gbuf = self.gsurf = None
+        else:
+            self.buf, self.surf = np_surface(); self.mbuf, self.msurf = np_surface(); self.gbuf, self.gsurf = np_surface()
         self.frozen = None; self.hero = None
 
-    def image(self): return np_image(self.buf.copy())
+    def image(self):
+        if self.gpu is not None:
+            return self.surf.makeImageSnapshot()
+        return np_image(self.buf.copy())
 
 
 def _cam(c, z, fx, fy, rot, dx=0.0, dy=0.0):
@@ -136,15 +146,30 @@ def draw_frame(shot, fr_, f, whip_in, whip_out):
             z, fx, fy, rot = apply_angle_offset("eye", z, fx, fy, rot, SH.PADX, SH.PADY)
             dx = dy = 0
         shot._cam_offset = (fx - W * 0.5, fy - H * 0.5)
-        c.clear(C((0, 0, 0))); _cam(c, z, fx, fy, rot, dx, dy); shot.world(c, t); c.restore()
-        if shot.mask is not None:
-            mc = fr_.msurf.getCanvas(); mc.clear(C((255, 255, 255))); _cam(mc, z, fx, fy, rot, dx, dy); mc.drawImage(shot.mask, -SH.PADX, -SH.PADY, LINEAR); mc.restore()
-            multiply_into(fr_.buf, fr_.mbuf)
-        if shot.glow is not None:
-            gc = fr_.gsurf.getCanvas(); gc.clear(C((0, 0, 0))); _cam(gc, z, fx, fy, rot, dx, dy); gc.drawImage(shot.glow, -SH.PADX, -SH.PADY, LINEAR); gc.restore()
-            add_into(fr_.buf, fr_.gbuf)
-        _cam(c, z, fx, fy, rot, dx, dy); shot.over(c, t); c.restore()
-        if not shot.card: finish(fr_.buf, bloom=.4, vig=shot.vig)
+        if fr_.gpu is not None:
+            fr_.gpu.upload_shot(shot)
+            c.clear(C((0, 0, 0))); _cam(c, z, fx, fy, rot, dx, dy); shot.world(c, t); c.restore()
+            if shot.mask is not None:
+                _cam(c, z, fx, fy, rot, dx, dy)
+                c.drawImage(shot.mask, -SH.PADX, -SH.PADY, LINEAR, skia.Paint(BlendMode=skia.BlendMode.kMultiply))
+                c.restore()
+            if shot.glow is not None:
+                _cam(c, z, fx, fy, rot, dx, dy)
+                c.drawImage(shot.glow, -SH.PADX, -SH.PADY, LINEAR, skia.Paint(BlendMode=skia.BlendMode.kPlus))
+                c.restore()
+            _cam(c, z, fx, fy, rot, dx, dy); shot.over(c, t); c.restore()
+            if not shot.card:
+                fr_.gpu.finish_gpu(bloom=.4, vig=shot.vig)
+        else:
+            c.clear(C((0, 0, 0))); _cam(c, z, fx, fy, rot, dx, dy); shot.world(c, t); c.restore()
+            if shot.mask is not None:
+                mc = fr_.msurf.getCanvas(); mc.clear(C((255, 255, 255))); _cam(mc, z, fx, fy, rot, dx, dy); mc.drawImage(shot.mask, -SH.PADX, -SH.PADY, LINEAR); mc.restore()
+                multiply_into(fr_.buf, fr_.mbuf)
+            if shot.glow is not None:
+                gc = fr_.gsurf.getCanvas(); gc.clear(C((0, 0, 0))); _cam(gc, z, fx, fy, rot, dx, dy); gc.drawImage(shot.glow, -SH.PADX, -SH.PADY, LINEAR); gc.restore()
+                add_into(fr_.buf, fr_.gbuf)
+            _cam(c, z, fx, fy, rot, dx, dy); shot.over(c, t); c.restore()
+            if not shot.card: finish(fr_.buf, bloom=.4, vig=shot.vig)
         c.save(); c.scale(OS, OS); shot.screen(c, t); c.restore(); img = None
         if pol and t >= pol["t"]:
             fr_.frozen = fr_.image(); a = shot.actor(pol.get("who"))
@@ -165,8 +190,13 @@ def draw_frame(shot, fr_, f, whip_in, whip_out):
             cap = pol["caption"]; label(c, cap, -W / 2 + 40, H / 2 + 128, fit_size(cap, 118, W - 80, FONT_HAND), RED, font=FONT_HAND, skew=0, alpha=min((t - pol["t"] - .68) / .12, 1))
         c.restore(); fl = max(0, 1 - (t - pol["t"]) / .22)
         if fl > 0: c.drawRect(skia.Rect(0, 0, W, H), fp('#FFFFFF', 255 * fl))
-    if sig > 0: hblur(fr_.buf, sig)
-    fr_.buf[..., 3] = 255
+    if fr_.gpu is not None:
+        if sig > 0:
+            fr_.gpu.hblur_gpu(sig)
+        fr_.gpu.readback(fr_.buf)
+    else:
+        if sig > 0: hblur(fr_.buf, sig)
+        fr_.buf[..., 3] = 255
 
 
 def seg_hash(tl, i, whips):
@@ -179,7 +209,7 @@ def seg_hash(tl, i, whips):
     return hashlib.md5(h.encode()).hexdigest()[:12]
 
 
-VERSION = "rm11-universal-audit"
+VERSION = "rm12-p0-cinematic-thumb-audio"
 SEGS = "segs" if RES == 1080 else f"segs{RES}"
 
 
@@ -198,7 +228,7 @@ def render_shot(args):
     P, i = args; setup(P); tl = _G["tl"]; whips = whip_flags(tl); out = os.path.join(P, "work", SEGS, f"{i:04d}.mp4")
     h = seg_hash(tl, i, whips); stamp_f = out + ".ok"
     if os.path.exists(out) and os.path.exists(stamp_f) and open(stamp_f).read() == h: return i, "cached", 0.0
-    t_start = time.time(); shot = SH.build(tl.shots[i], tl, _G["cast"], _G["env"]); fr_ = Frame()
+    t_start = time.time(); shot = SH.build(tl.shots[i], tl, _G["cast"], _G["env"]); fr_ = Frame(use_gpu=True)
     tmp = out + ".tmp.mp4"
     vcodec = ["-c:v", "h264_nvenc", "-preset", "p4", "-rc", "vbr", "-cq", "19", "-b:v", "0"] if _USE_NVENC else ["-c:v", "libx264", "-crf", "18", "-preset", "veryfast", "-threads", "2"]
     p = subprocess.Popen(["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", PIX_FMT, "-s", f"{OW}x{OH}", "-r", str(FPS), "-i", "-",
@@ -217,7 +247,11 @@ def render_all(P, jobs=None, only=None):
     idx = list(range(len(tl.shots))) if only is None else only
     idx.sort(key=lambda i: -(tl.shots[i]["f1"] - tl.shots[i]["f0"]))  # longest first balances the pool
     jobs = jobs or max(1, (os.cpu_count() or 2) - (0 if (os.cpu_count() or 2) <= 2 else 1))
-    if _USE_NVENC:
+    use_gpu = gpu_enabled()
+    if use_gpu:
+        jobs = min(jobs, 3)
+        print(f"[render] backend=GPU (Skia OpenGL + {'NVENC' if _USE_NVENC else 'x264'}), workers={jobs}, res={OW}x{OH}", flush=True)
+    elif _USE_NVENC:
         jobs = min(jobs, 5)
     t0 = time.time(); done = 0; frames = sum(tl.shots[i]["f1"] - tl.shots[i]["f0"] for i in idx); fdone = 0
     if jobs == 1:

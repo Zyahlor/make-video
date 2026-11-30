@@ -9,6 +9,7 @@
   props     <P>                 render visual QA sheet of all props -> P/work/props_sheet.jpg
   audit     <P>                 check objects, physical actions and framing (advisory JSON report)
   stills    <P> [--shots 0,5,9] [--fracs .3,.7]   contact sheets in P/work/sheet_*.jpg
+  thumb     <P> [--out path.jpg]  render 1280x720 YouTube thumbnail -> P/out/thumbnail.jpg
   render    <P> [--jobs N] [--shots ...] [--res 720]   render shot segments (resumable) + concat
             (--res 720 = fast 1280x720 draft/final; the default is 1920x1080. Use the same --res for final.)
   audio     <P> [--mood M]      music + SFX + mix + loudness -> P/work/mix.wav
@@ -99,6 +100,9 @@ def main():
         setup(P); n0 = len(tl.warn)
         for s in _G["tl"].shots: build(s, _G["tl"], _G["cast"], _G["env"])
         for w in _G["tl"].warn[n0:]: print("WARNING:", w)
+        from .timeline import export_chapters
+        ch_lines = export_chapters(tl, os.path.join(P, "out", "chapters.txt"))
+        if ch_lines: print(f"chapters -> {os.path.join(P, 'out', 'chapters.txt')} ({len(ch_lines)} entries)")
         if cmd == "plan": return
     if cmd == "props":
         from .assets import render_props_sheet
@@ -109,6 +113,9 @@ def main():
     if cmd == "stills":
         from .render import stills
         fr = [float(x) for x in arg("--fracs", ".5").split(",")]; stills(P, ints(arg("--shots")), fr); return
+    if cmd == "thumb":
+        from .thumb import render_thumbnail
+        print(render_thumbnail(P, arg("--out"))); return
     if cmd in ("render", "all"):
         from .render import render_all
         j = arg("--jobs"); render_all(P, int(j) if j else None, ints(arg("--shots")))

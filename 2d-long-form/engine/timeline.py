@@ -57,7 +57,7 @@ class Timeline:
         for i, s in enumerate(self.shots):
             s["f0"] = round(s["t0"] * FPS); s["f1"] = round(s["t1"] * FPS)
             if i: s["f0"] = self.shots[i - 1]["f1"]
-            if s["f1"] - s["f0"] < 6: self.warn.append(f"shot {s['k']} is only {s['f1'] - s['f0']} frames")
+            if not s["spec"].get("cutaway") and s["f1"] - s["f0"] < 6: self.warn.append(f"shot {s['k']} is only {s['f1'] - s['f0']} frames")
         for i, s in enumerate(self.shots):
             spec = s["spec"]; kind = spec.get("kind", "wide"); dur = s["t1"] - s["t0"]
             if i >= 2 and all(p["spec"].get("kind", "wide") == kind for p in self.shots[i - 2:i + 1]):
@@ -132,3 +132,28 @@ class Timeline:
 
 def G_after(gaps, v):
     return sum(d for (g, d) in gaps if g <= v + 1e-9)
+
+
+def export_chapters(tl, out_path=None):
+    """Export YouTube-ready MM:SS chapter timestamps from title cards or shot 'chapter' labels."""
+    entries = []
+    for s in tl.shots:
+        sp = s["spec"]
+        ch = sp.get("chapter")
+        if not ch and sp.get("kind") == "title" and s.get("silent") and sp.get("text"):
+            ch = sp["text"]
+        if ch:
+            t0 = max(0, int(round(float(s["t0"]))))
+            mm, ss = divmod(t0, 60)
+            entries.append((t0, f"{mm:02d}:{ss:02d} {str(ch).strip()}"))
+    if not entries:
+        return None
+    if entries[0][0] > 0:
+        entries.insert(0, (0, "00:00 Mở đầu"))
+    lines = [line for _, line in entries]
+    if out_path:
+        import os
+        os.makedirs(os.path.dirname(os.path.abspath(out_path)), exist_ok=True)
+        with open(out_path, "w", encoding="utf-8") as fh:
+            fh.write("\n".join(lines) + "\n")
+    return lines
